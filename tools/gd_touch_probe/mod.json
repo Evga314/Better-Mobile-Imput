@@ -1,0 +1,15 @@
+{
+    "geode": "6.2.0",
+    "gd": {
+        "android": "2.2091"
+    },
+    "id": "evga314.gd_touch_probe",
+    "name": "GD Touch Probe",
+    "version": "v1.0.0",
+    "developer": "Evga314",
+    "description": "Passive read-only benchmark probe for measuring touch-to-move latency, click timing spread, and wave drift across Vanilla CBS, Stock CBF, and BMI.",
+    "tags": [
+        "utility",
+        "offline"
+    ]
+}

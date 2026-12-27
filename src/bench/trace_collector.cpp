@@ -17,8 +17,8 @@ void TraceCollector::clearBuffers() {
     m_events.clear();
     m_frames.clear();
     m_pending.clear();
-    m_events.reserve(2048);
-    m_frames.reserve(4096);
+    m_events.reserve(4096);
+    m_frames.reserve(8192);
 }
 
 void TraceCollector::startInternal() {
@@ -82,7 +82,7 @@ void TraceCollector::onRx(size_t newCount, size_t totalQueued, double nowSec) {
 }
 
 void TraceCollector::onSched(size_t idx, double ts, double tSched, double frac, bool push, int stepIdx, int stepCount, bool clamped) {
-    if (!isActive() || m_pending.size() >= 256) return;
+    if (!isActive() || m_pending.size() >= 512) return;
     double tRx = (idx < m_rxTimes.size()) ? m_rxTimes[idx] : tSched;
     m_pending.push_back({ts, tRx, tSched, 0.0, frac, 0.f, 0.f, push ? 1 : 0, stepIdx, stepCount, clamped ? 1 : 0});
 }
@@ -94,7 +94,7 @@ void TraceCollector::onConsume(int count) {
 }
 
 void TraceCollector::onExec(PlayLayer* pl) {
-    if (!isActive() || m_pending.empty() || m_events.size() >= 2048) return;
+    if (!isActive() || m_pending.empty() || m_events.size() >= 8192) return;
     auto ev = m_pending.front();
     m_pending.pop_front();
     ev.tExec = bmi::clock::nowMonotonicSec();
@@ -106,7 +106,7 @@ void TraceCollector::onExec(PlayLayer* pl) {
 }
 
 void TraceCollector::onFrame(double tFrame, double dtRealMs, double modDtMs, double extraMs, double simLagMs, double phaseErrMs, PlayLayer* pl, int stepCount, int resync) {
-    if (!isActive() || m_frames.size() >= 4096) return;
+    if (!isActive() || m_frames.size() >= 16384) return;
     float px = (pl && pl->m_player1) ? pl->m_player1->m_position.x : 0.f;
     float py = (pl && pl->m_player1) ? pl->m_player1->m_position.y : 0.f;
     m_frames.push_back({tFrame, dtRealMs, modDtMs, extraMs, simLagMs, phaseErrMs, px, py, stepCount, resync});

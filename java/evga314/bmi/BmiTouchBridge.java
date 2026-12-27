@@ -1,5 +1,7 @@
 package evga314.bmi;
 
+import android.app.Activity;
+import android.content.Intent;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.MotionEvent;
@@ -246,6 +248,27 @@ public final class BmiTouchBridge implements View.OnTouchListener {
                 }
             }
         });
+    }
+
+    // Opens native Android Share Sheet (Intent.ACTION_SEND, text/plain) on UI thread (API 23-36, zero permissions)
+    public static boolean shareText(final Activity activity, final String title, final String text) {
+        if (activity == null || text == null) return false;
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                    sendIntent.setType("text/plain");
+                    sendIntent.putExtra(Intent.EXTRA_SUBJECT, (title != null) ? title : "Better Mobile Input Report");
+                    sendIntent.putExtra(Intent.EXTRA_TEXT, text);
+                    Intent chooser = Intent.createChooser(sendIntent, (title != null) ? title : "Share report");
+                    activity.startActivity(chooser);
+                } catch (Throwable t) {
+                    lastError = "shareText: " + t.toString();
+                }
+            }
+        });
+        return true;
     }
 
     @Override

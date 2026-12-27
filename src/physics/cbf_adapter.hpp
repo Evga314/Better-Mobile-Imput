@@ -18,6 +18,10 @@ struct ButtonHookGuard {
 // Implemented inside third_party/cbf_upstream/main.cpp (single clean entry point)
 void applyUpstreamSettings(bool cbfEnabled, bool clickOnSteps, bool safeMode, bool precisionFix);
 
+// Optional frame-start callback invoked on GLThread right before GJBaseGameLayer::update
+using FrameStartHook = void (*)(PlayLayer* pl, int64_t frameNowNs);
+void setFrameStartHook(FrameStartHook hook);
+
 // Initializes adapter, subscribes to Config::SettingGroup::Physics, and syncs initial state
 void init();
 void syncSettingsFromConfig();

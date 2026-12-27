@@ -1,9 +1,11 @@
 # Build artifacts
 build/
+tools/*/build/
 .cache/
 *.geode
 *.o
 *.so
+tools/wave_test
 
 # Editor & temp backups
 *.bak
@@ -13,9 +15,19 @@ build/
 *~
 .DS_Store
 
-# Context dumps
+# Logs, traces & context dumps
+*.log
+*.csv
 bmi_ctx.txt
 bmi_audit.txt
 
-# Auto-generated embedded DEX header
+# Auto-generated embedded DEX header (rebuilt via scripts/build_dex.sh)
 src/platform/android/touch_bridge_dex.hpp
+
+# Internal development notes & local helper scripts (kept locally, excluded from public repo)
+docs/STATE.md
+docs/ROADMAP.md
+docs/TEST_PLAN.md
+docs/ARCHITECTURE.md
+scripts/dev.sh
+scripts/pack_ctx.sh

@@ -1,4 +1,3 @@
-#include "bench/report_builder.hpp"
 #include "bench/sensor_probe.hpp"
 #include "bench/wave_runner.hpp"
 #include "core/clock.hpp"
@@ -9,11 +8,12 @@
 #include "platform/android/egl_hooks.hpp"
 #include "platform/android/touch_bridge.hpp"
 #include "sync/frame_pacer.hpp"
+#include "ui/i18n.hpp"
+#include "ui/widgets.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/binding/PlayLayer.hpp>
 #include <Geode/modify/CCDirector.hpp>
-#include <Geode/ui/Notification.hpp>
 #include <cstdio>
 #include <string>
 
@@ -27,11 +27,8 @@ $on_mod(Loaded) {
     cfg.loadAndListen();
     bmi::platform::AdpfSession::get().probeOnStartup();
     bmi::physics::cbf_adapter::init();
-
-    cfg.addListener(bmi::core::SettingGroup::Diagnostics, []() {
-        if (bmi::core::Config::get().debugLog.load(std::memory_order_relaxed)) {
-            log::info("\n{}", bmi::bench::buildFullReportText());
-        }
+    bmi::physics::cbf_adapter::setFrameStartHook([](PlayLayer* pl, int64_t frameNowNs) {
+        bmi::bench::WaveRunner::get().onFrameStart(pl, frameNowNs);
     });
 
     bmi::platform::setPostSwapCallback([](int64_t preSwapNs, int64_t swapNs) {
@@ -39,7 +36,7 @@ $on_mod(Loaded) {
     });
 
     log::info(
-        "Better Mobile Input {} loaded (Geode {}, Stage 5 Bench & Report)\n[Config]\n{}[Status]\n{}",
+        "Better Mobile Input {} loaded (Geode {}, Stage 6 UI & Full Release)\n[Config]\n{}[Status]\n{}",
         Mod::get()->getVersion().toVString(),
         Loader::get()->getVersion().toVString(),
         cfg.formatSummary(),
@@ -113,7 +110,6 @@ class $modify(BmiDirector, CCDirector) {
         bridge.pollAsyncStatus();
         bridge.syncMoveFilterState();
         bmi::bench::SensorProbe::get().tick();
-        bmi::bench::WaveRunner::get().tick();
 
         bool nowInLevel = false;
         if (auto* pl = PlayLayer::get()) {
@@ -122,15 +118,12 @@ class $modify(BmiDirector, CCDirector) {
         int drifted = pacer.updatePlayLayerActivity(nowInLevel);
         if (!nowInLevel) {
             if (drifted > 0 && cfg.notifyDesync.load(std::memory_order_relaxed)) {
-                auto msg = "BMI: Sync drift detected (" + std::to_string(drifted) + " frames)";
-                if (auto* notif = Notification::create(msg, NotificationIcon::Warning, 3.0f)) {
-                    notif->show();
-                }
+                char msgBuf[128];
+                std::snprintf(msgBuf, sizeof(msgBuf), bmi::ui::tr(bmi::ui::StrKey::NotifSyncDriftFmt), drifted);
+                bmi::ui::showBmiToast(msgBuf, NotificationIcon::Warning, 3.0f);
             }
             if (auto warn = status.consumeDeferredWarning(); !warn.empty()) {
-                if (auto* notif = Notification::create(warn, NotificationIcon::Warning, 4.0f)) {
-                    notif->show();
-                }
+                bmi::ui::showBmiToast(warn, NotificationIcon::Warning, 4.0f);
             }
         }
 

@@ -3,10 +3,19 @@
 #include "sim_clock.hpp"
 #include "spawn_sync.hpp"
 #include "../bench/trace_collector.hpp"
+#include "../core/clock.hpp"
 #include "../core/config.hpp"
 #include "../core/status.hpp"
 
 namespace bmi::physics::cbf_adapter {
+
+namespace {
+FrameStartHook g_frameStartHook = nullptr;
+} // namespace
+
+void setFrameStartHook(FrameStartHook hook) {
+    g_frameStartHook = hook;
+}
 
 void init() {
     bmi::core::Config::get().addListener(bmi::core::SettingGroup::Physics, []() {
@@ -47,6 +56,9 @@ void syncSettingsFromConfig() {
 
 void onFrameStart(bool skipped) {
     bmi::bench::TraceCollector::get().poll();
+    if (g_frameStartHook) {
+        g_frameStartHook(PlayLayer::get(), bmi::clock::nowMonotonicNs());
+    }
     if (skipped) {
         MidStepSpawnSync::get().clear();
         CustomTpsTracker::get().reset(false);

@@ -44,6 +44,7 @@ struct BridgeJniState {
     jmethodID copyRecvNsMid      = nullptr;
     jmethodID copyActMid         = nullptr;
     jmethodID injectTouchMid     = nullptr;
+    jmethodID shareTextMid       = nullptr;
 
     std::atomic<bool> ready{false};
     std::atomic<bool> usesNanos{false};
@@ -171,13 +172,14 @@ struct BridgeJniState {
         copyRecvNsMid     = env->GetStaticMethodID(bridgeCls, "copyRecvNs", "()[J");
         copyActMid        = env->GetStaticMethodID(bridgeCls, "copyActions", "()[I");
         injectTouchMid    = env->GetStaticMethodID(bridgeCls, "injectTouch", "(Landroid/view/View;IFFJJ)Z");
+        shareTextMid      = env->GetStaticMethodID(bridgeCls, "shareText", "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;)Z");
 
         bool ok = dropMoveFid && droppedCountFid && probeNanosFid &&
                   applySeqFid && bridgeAttachedFid && unbufCountFid &&
                   chainedClassFid && inspectRestrFid && lastErrorFid &&
                   attachConfigMid && startProbeMid && stopProbeMid &&
                   sampleCountMid && packetsMid && copyEvNsMid &&
-                  copyRecvNsMid && copyActMid && injectTouchMid;
+                  copyRecvNsMid && copyActMid && injectTouchMid && shareTextMid;
 
         if (env->ExceptionCheck() || !ok) {
             std::string err = consumeJniException(env);
@@ -465,6 +467,18 @@ bool TouchBridge::usesNanos() const {
     return g_bridge.usesNanos.load(std::memory_order_relaxed);
 }
 
+int TouchBridge::getDroppedMoveCount() const {
+    if (!g_bridge.ready.load(std::memory_order_acquire) || !g_bridge.droppedCountFid) return 0;
+    JniScope jni;
+    if (!jni) return 0;
+    jint dropped = jni.env->GetStaticIntField(g_bridge.clsRef, g_bridge.droppedCountFid);
+    if (jni.env->ExceptionCheck()) {
+        jni.env->ExceptionClear();
+        return 0;
+    }
+    return static_cast<int>(dropped);
+}
+
 bool TouchBridge::startTouchProbe() {
     if (!isReady()) return false;
     JniScope jni;
@@ -568,6 +582,38 @@ bool TouchBridge::injectSyntheticTouch(int action, float normX, float normY, int
 
     if (jni.env->ExceptionCheck()) {
         consumeJniException(jni.env);
+        return false;
+    }
+    return ok != JNI_FALSE;
+}
+
+bool TouchBridge::shareText(const std::string& title, const std::string& text) {
+    if (!g_bridge.ready.load(std::memory_order_acquire) || !g_bridge.shareTextMid) return false;
+    JniScope jni;
+    if (!jni) return false;
+
+    JNIEnv* env = jni.env;
+    auto actLookup = findActiveActivity(env);
+    if (!actLookup.activity) return false;
+
+    jstring jTitle = env->NewStringUTF(title.c_str());
+    jstring jText  = env->NewStringUTF(text.c_str());
+    jboolean ok = JNI_FALSE;
+    if (jTitle && jText) {
+        ok = env->CallStaticBooleanMethod(
+            g_bridge.clsRef,
+            g_bridge.shareTextMid,
+            actLookup.activity,
+            jTitle,
+            jText
+        );
+    }
+    if (jTitle) env->DeleteLocalRef(jTitle);
+    if (jText)  env->DeleteLocalRef(jText);
+    env->DeleteLocalRef(actLookup.activity);
+
+    if (env->ExceptionCheck()) {
+        consumeJniException(env);
         return false;
     }
     return ok != JNI_FALSE;

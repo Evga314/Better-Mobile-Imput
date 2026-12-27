@@ -27,6 +27,63 @@ SensorProbe& SensorProbe::get() {
     return inst;
 }
 
+void SensorProbe::ensureSavedLoaded() {
+    if (m_savedLoaded) return;
+    m_savedLoaded = true;
+    auto* mod = geode::Mod::get();
+    if (!mod->getSavedValue<bool>("probe-has-result", false)) return;
+
+    SensorProbeResult r{};
+    r.valid               = true;
+    r.usesNanos           = mod->getSavedValue<bool>("probe-uses-nanos", true);
+    r.durationSec         = mod->getSavedValue<double>("probe-duration-sec", 5.0);
+    r.totalSamples        = static_cast<int>(mod->getSavedValue<int64_t>("probe-total-samples", 0));
+    r.packetCount         = static_cast<int>(mod->getSavedValue<int64_t>("probe-packet-count", 0));
+    r.batchRatio          = mod->getSavedValue<double>("probe-batch-ratio", 1.0);
+    r.pollingMedianHz     = mod->getSavedValue<double>("probe-poll-med-hz", 0.0);
+    r.pollingP95Hz        = mod->getSavedValue<double>("probe-poll-p95-hz", 0.0);
+    r.deliveryP50Ms       = mod->getSavedValue<double>("probe-deliv-p50-ms", 0.0);
+    r.deliveryP95Ms       = mod->getSavedValue<double>("probe-deliv-p95-ms", 0.0);
+    r.deliveryMaxMs       = mod->getSavedValue<double>("probe-deliv-max-ms", 0.0);
+    r.recommendedWindowMs = bmi::limits::clampInputWindowMs(
+        mod->getSavedValue<double>("probe-rec-window-ms", bmi::limits::kInputWindowDefaultMs)
+    );
+    int v = static_cast<int>(mod->getSavedValue<int64_t>("probe-verdict", 0));
+    if (v < 0 || v > 3) v = 0;
+    r.verdict = static_cast<ProbeVerdict>(v);
+    r.summary = mod->getSavedValue<std::string>("probe-summary", "");
+    m_lastResult = std::move(r);
+}
+
+void SensorProbe::saveLastResult() {
+    if (!m_lastResult.valid) return;
+    auto* mod = geode::Mod::get();
+    mod->setSavedValue<bool>("probe-has-result", true);
+    mod->setSavedValue<bool>("probe-uses-nanos", m_lastResult.usesNanos);
+    mod->setSavedValue<double>("probe-duration-sec", m_lastResult.durationSec);
+    mod->setSavedValue<int64_t>("probe-total-samples", m_lastResult.totalSamples);
+    mod->setSavedValue<int64_t>("probe-packet-count", m_lastResult.packetCount);
+    mod->setSavedValue<double>("probe-batch-ratio", m_lastResult.batchRatio);
+    mod->setSavedValue<double>("probe-poll-med-hz", m_lastResult.pollingMedianHz);
+    mod->setSavedValue<double>("probe-poll-p95-hz", m_lastResult.pollingP95Hz);
+    mod->setSavedValue<double>("probe-deliv-p50-ms", m_lastResult.deliveryP50Ms);
+    mod->setSavedValue<double>("probe-deliv-p95-ms", m_lastResult.deliveryP95Ms);
+    mod->setSavedValue<double>("probe-deliv-max-ms", m_lastResult.deliveryMaxMs);
+    mod->setSavedValue<double>("probe-rec-window-ms", m_lastResult.recommendedWindowMs);
+    mod->setSavedValue<int64_t>("probe-verdict", static_cast<int64_t>(m_lastResult.verdict));
+    mod->setSavedValue<std::string>("probe-summary", m_lastResult.summary);
+}
+
+const SensorProbeResult& SensorProbe::lastResult() {
+    ensureSavedLoaded();
+    return m_lastResult;
+}
+
+bool SensorProbe::hasResult() {
+    ensureSavedLoaded();
+    return m_lastResult.valid;
+}
+
 bool SensorProbe::start(double durationSec) {
     if (m_running) return false;
     auto& bridge = bmi::platform::TouchBridge::get();
@@ -132,13 +189,17 @@ void SensorProbe::finishAndAnalyze() {
 
     if (!res.valid) {
         res.verdict = ProbeVerdict::Red;
-        res.summary = "Too few touch samples collected. Move your finger continuously across the screen during the 5s test.";
+        res.summary = "Too few touch samples collected. Move your finger continuously across the touch area during the 5s test.";
     } else {
-        double rawRec  = res.deliveryP95Ms + (res.usesNanos ? 0.35 : 0.65);
+        // Account for both Kernel->UI latency and the UI->GLThread queueEvent hop + tail spikes
+        double rawRec = res.usesNanos
+            ? std::max(res.deliveryP95Ms + 1.15, res.deliveryMaxMs * 0.70 + 0.30)
+            : std::max(res.deliveryP95Ms + 1.50, res.deliveryMaxMs * 0.75 + 0.50);
+        double minRec  = res.usesNanos ? bmi::limits::kProbeRecWindowMinMs : 1.6;
         double rounded = std::ceil(rawRec * 10.0) / 10.0;
         res.recommendedWindowMs = std::clamp(
             rounded,
-            bmi::limits::kProbeRecWindowMinMs,
+            minRec,
             bmi::limits::kProbeRecWindowMaxMs
         );
 
@@ -156,13 +217,27 @@ void SensorProbe::finishAndAnalyze() {
         }
     }
 
-    m_lastResult = res;
+    m_lastResult  = res;
+    m_savedLoaded = true;
+    m_resultRev++;
+    if (res.valid) {
+        saveLastResult();
+    }
+
+    // Always write completed test results to diagnostic log (even when Debug Telemetry Logging is OFF)
     geode::log::info(
-        "BMI SensorProbe done: samples={} packets={} batch={:.2f} poll={:.0f}Hz(p95={:.0f}Hz) deliv(p50={:.2f}/p95={:.2f}/max={:.2f}ms) recWin={:.1f}ms",
+        "\n=== BMI Diagnostic Test Result: Touch Sensor Probe ===\n"
+        "  Samples/Packets : {} / {} (Batch Ratio={:.2f}x, TimestampRes={})\n"
+        "  Polling Rate    : median {:.1f} Hz (p95 {:.1f} Hz)\n"
+        "  Kernel -> UI    : p50={:.2f} ms | p95={:.2f} ms | max={:.2f} ms\n"
+        "  Suggested Window: {:.1f} ms (includes UI->GLThread headroom)\n"
+        "  Note            : {}",
         res.totalSamples, res.packetCount, res.batchRatio,
+        res.usesNanos ? "ns" : "1ms",
         res.pollingMedianHz, res.pollingP95Hz,
         res.deliveryP50Ms, res.deliveryP95Ms, res.deliveryMaxMs,
-        res.recommendedWindowMs
+        res.recommendedWindowMs,
+        res.summary
     );
 }
 

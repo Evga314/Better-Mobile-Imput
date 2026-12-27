@@ -27,7 +27,7 @@ inline constexpr double kInputWindowMaxMs     = 20.0;
 inline constexpr double kInputWindowDefaultMs = 1.5;
 
 // SensorProbe automatic recommendation bounds (ms)
-inline constexpr double kProbeRecWindowMinMs  = 0.2;
+inline constexpr double kProbeRecWindowMinMs  = 1.2;
 inline constexpr double kProbeRecWindowMaxMs  = 18.0;
 inline constexpr double kProbeMinDeltaMs      = 0.08;
 inline constexpr double kProbeMaxDeltaMs      = 25.0;
@@ -46,6 +46,21 @@ inline constexpr int     kDisplayDebounceCount  = 2;             // 2 consecutiv
 // VSync Anchor startup watchdog thresholds (only if zero valid timestamps ever received)
 inline constexpr int     kWatchdogMinFrames   = 60;
 inline constexpr int64_t kWatchdogMinNs       = 1'500'000'000LL; // 1.5 s
+
+// Virtual Kernel WaveRunner preset & custom limits (each built-in preset runs ~5.0s)
+inline constexpr double kWaveStdHoldMs        = 37.3;
+inline constexpr double kWaveStdRelMs         = 37.3;
+inline constexpr int    kWaveStdCycles        = 67;   // ~5.00s (134 edges)
+inline constexpr double kWaveCosHoldMs        = 12.5; // Exact 3/240s ticks for 240 TPS Click-on-Steps
+inline constexpr double kWaveCosRelMs         = 12.5;
+inline constexpr int    kWaveCosCycles        = 200;  //  5.00s (400 edges)
+inline constexpr double kWaveFastHoldMs       = 7.3;
+inline constexpr double kWaveFastRelMs        = 7.3;
+inline constexpr int    kWaveFastCycles       = 342;  // ~4.99s (684 edges)
+inline constexpr double kWaveDurMinMs         = 1.0;
+inline constexpr double kWaveDurMaxMs         = 500.0;
+inline constexpr int    kWaveCyclesMin        = 5;
+inline constexpr int    kWaveCyclesMax        = 2000;
 
 // Single-source-of-truth validation & clamping helpers
 inline bool isValidTargetFps(int64_t fps) {
@@ -75,6 +90,25 @@ inline double clampInputWindowMs(double ms) {
     if (!std::isfinite(ms)) return kInputWindowDefaultMs;
     double rounded = std::round(ms * 10.0) / 10.0;
     return std::clamp(rounded, kInputWindowMinMs, kInputWindowMaxMs);
+}
+
+inline bool isValidWaveDurationMs(double ms) {
+    return std::isfinite(ms) && ms >= kWaveDurMinMs && ms <= kWaveDurMaxMs;
+}
+
+inline double clampWaveDurationMs(double ms, bool allowNanos) {
+    if (!std::isfinite(ms)) return kWaveStdHoldMs;
+    double c = std::clamp(ms, kWaveDurMinMs, kWaveDurMaxMs);
+    if (!allowNanos) return std::round(c);
+    return std::round(c * 1'000'000.0) / 1'000'000.0; // 1 ns resolution in ms
+}
+
+inline bool isValidWaveCycles(int64_t cycles) {
+    return cycles >= kWaveCyclesMin && cycles <= kWaveCyclesMax;
+}
+
+inline int clampWaveCycles(int64_t cycles) {
+    return static_cast<int>(std::clamp<int64_t>(cycles, kWaveCyclesMin, kWaveCyclesMax));
 }
 
 } // namespace bmi::limits

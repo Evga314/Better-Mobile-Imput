@@ -48,18 +48,23 @@ public:
     double remainingSec() const;
     int    liveSampleCount() const { return m_liveSamples; }
 
-    const SensorProbeResult& lastResult() const { return m_lastResult; }
-    bool hasResult() const { return m_lastResult.valid; }
+    const SensorProbeResult& lastResult();
+    bool     hasResult();
+    uint64_t resultRevision() const { return m_resultRev; }
 
 private:
     SensorProbe() = default;
+    void ensureSavedLoaded();
+    void saveLastResult();
     void finishAndAnalyze();
 
     bool              m_running     = false;
+    bool              m_savedLoaded = false;
     int64_t           m_startNs     = 0;
     double            m_durationSec = 5.0;
     int               m_liveSamples = 0;
     int               m_pollDiv     = 0;
+    uint64_t          m_resultRev   = 0;
     SensorProbeResult m_lastResult{};
 };
 

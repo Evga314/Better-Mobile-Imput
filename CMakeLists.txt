@@ -24,6 +24,12 @@ add_library(${PROJECT_NAME} SHARED
     src/physics/custom_tps.cpp
     src/physics/spawn_sync.cpp
     src/physics/cbf_adapter.cpp
+    src/ui/i18n.cpp
+    src/ui/widgets.cpp
+    src/ui/help_popup.cpp
+    src/ui/sensor_probe_popup.cpp
+    src/ui/bmi_popup.cpp
+    src/ui/entry_hooks.cpp
     third_party/cbf_upstream/main.cpp
 )
 

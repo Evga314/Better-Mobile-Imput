@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace bmi::platform {
@@ -28,6 +29,7 @@ public:
 
     bool isReady() const;
     bool usesNanos() const;
+    int  getDroppedMoveCount() const;
 
     bool startTouchProbe();
     void stopTouchProbe();
@@ -36,6 +38,9 @@ public:
 
     // Thread-safe synthetic touch injection (normalized [0..1] coords resolved on UI thread).
     bool injectSyntheticTouch(int action, float normX = 0.72f, float normY = 0.50f, int64_t downTimeMs = 0, int64_t eventTimeMs = 0);
+
+    // Opens the Android system Share Sheet with the given plain-text report.
+    bool shareText(const std::string& title, const std::string& text);
 
 private:
     TouchBridge() = default;
