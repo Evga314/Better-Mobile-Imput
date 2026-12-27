@@ -9,7 +9,20 @@ add_library(${PROJECT_NAME} SHARED
     src/core/clock.cpp
     src/core/status.cpp
     src/core/config.cpp
+    src/platform/android/jni_env.cpp
+    src/platform/android/touch_bridge.cpp
+    src/bench/trace_collector.cpp
+    src/physics/sim_clock.cpp
+    src/physics/cbf_adapter.cpp
+    third_party/cbf_upstream/main.cpp
 )
+
+target_include_directories(${PROJECT_NAME} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party
+)
+
+target_compile_definitions(${PROJECT_NAME} PRIVATE BMI_EMBEDDED_CBF=1)
 
 if (NOT DEFINED ENV{GEODE_SDK})
     message(FATAL_ERROR "GEODE_SDK is not set")

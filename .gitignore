@@ -16,3 +16,6 @@ build/
 # Context dumps
 bmi_ctx.txt
 bmi_audit.txt
+
+# Auto-generated embedded DEX header
+src/platform/android/touch_bridge_dex.hpp

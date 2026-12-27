@@ -46,6 +46,9 @@ do_configure() {
 }
 
 do_build() {
+    if [ -f java/evga314/bmi/BmiTouchBridge.java ] && [ ! -f src/platform/android/touch_bridge_dex.hpp ]; then
+        sh scripts/build_dex.sh
+    fi
     if [ ! -f build/build.ninja ]; then
         do_configure
     fi

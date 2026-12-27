@@ -1,0 +1,3 @@
+upstream_repo=https://github.com/theyareonit/Click-Between-Frames
+upstream_tag=v1.5.2
+upstream_commit=5c393e4
