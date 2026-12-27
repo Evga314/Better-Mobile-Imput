@@ -1,3 +1,6 @@
+#include "bench/report_builder.hpp"
+#include "bench/sensor_probe.hpp"
+#include "bench/wave_runner.hpp"
 #include "core/clock.hpp"
 #include "core/config.hpp"
 #include "core/status.hpp"
@@ -25,12 +28,18 @@ $on_mod(Loaded) {
     bmi::platform::AdpfSession::get().probeOnStartup();
     bmi::physics::cbf_adapter::init();
 
+    cfg.addListener(bmi::core::SettingGroup::Diagnostics, []() {
+        if (bmi::core::Config::get().debugLog.load(std::memory_order_relaxed)) {
+            log::info("\n{}", bmi::bench::buildFullReportText());
+        }
+    });
+
     bmi::platform::setPostSwapCallback([](int64_t preSwapNs, int64_t swapNs) {
         bmi::sync::FramePacer::get().onPostSwap(preSwapNs, swapNs);
     });
 
     log::info(
-        "Better Mobile Input {} loaded (Geode {}, Stage 4 Frame Pacer)\n[Config]\n{}[Status]\n{}",
+        "Better Mobile Input {} loaded (Geode {}, Stage 5 Bench & Report)\n[Config]\n{}[Status]\n{}",
         Mod::get()->getVersion().toVString(),
         Loader::get()->getVersion().toVString(),
         cfg.formatSummary(),
@@ -103,6 +112,8 @@ class $modify(BmiDirector, CCDirector) {
 
         bridge.pollAsyncStatus();
         bridge.syncMoveFilterState();
+        bmi::bench::SensorProbe::get().tick();
+        bmi::bench::WaveRunner::get().tick();
 
         bool nowInLevel = false;
         if (auto* pl = PlayLayer::get()) {

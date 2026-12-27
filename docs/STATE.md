@@ -1,7 +1,7 @@
 # Текущее состояние проекта
 
-- **Активный этап:** Этап 4 — Конвейер кадров и визуальный отклик (Приоритет №2)
-- **Версия мода:** `v0.3.0-alpha.5`
+- **Активный этап:** Этап 5 — Встроенные тесты и диагностический отчёт (`src/bench/*`)
+- **Версия мода:** `v0.3.0-alpha.6`
 - **Среда сборки:** Termux (Android arm64), Geode SDK `6.2.0`, GD `2.2091`, Android NDK `r29`, CMake + Ninja
 - **Старый прототип:** сохранён в `~/better-mobile-input-legacy`
 
@@ -10,10 +10,10 @@
 - [x] **Этап 1:** Ядро (`src/core/*`: `limits.hpp`, `clock.*`, двухслойный `status.*`, `config.*`, настройки в `mod.json`)
 - [x] **Этап 2:** Точность ввода и база CBF (`platform/android/touch_bridge`, `third_party/cbf_upstream`, `sim_clock`, `trace_collector`)
 - [x] **Этап 3:** Расширения CBF (`spawn_sync`, `custom_tps`)
-- [ ] **Этап 4:** Конвейер кадров (`egl_hooks`, `adpf_session`, `display_monitor`, `vsync_anchor`, `frame_pacer`)
+- [x] **Этап 4:** Конвейер кадров (`egl_hooks`, `adpf_session`, `display_monitor`, `vsync_anchor`, `frame_pacer`)
 - [ ] **Этап 5:** Встроенные тесты и отчёт (`sensor_probe`, `wave_runner`, `report_builder`)
 - [ ] **Этап 6:** Нативный GD UI/UX (`i18n`, `widgets`, `help_popup`, `bmi_popup`, `entry_hooks`) и финальный аудит
 
 ## Последние факты и проверки
-- Этап 3 подтверждён замерами на 370 TPS (`FPS<->TPS: 185.4/370.0`, `clamped=0`, `resyncs=0`, `net_dY/cycle=+0.0352`) и 240 TPS (`clamped=0`, `resyncs=0`, `net_dY/cycle=-0.0046`), 2-player mode и `Mid-Step Spawn Sync Hook` (`SUPPORTED + ACTIVE`) проверены.
-- Подготовлен `stage4_frame_pacer.patch`: реализованы `egl_hooks`, `adpf_session` (честный статус `Supported+Off` и восстановление при смене tid), гибридный `DisplayMonitor` (опрос EGL раз в 250 мс с фильтром 1.5% и дебаунсом + JNI fallback `Display.getRefreshRate()`), `VsyncAnchor` (устранены залипание статуса, заморозка опроса Hz и ложный watchdog) и `FramePacer` с потокобезопасным `SyncSnapshot`.
+- Этап 4 подтверждён на устройстве: `post2present` снижен с `11.04 ms` до `4.42 ms` (`acquire2present = 3.87 ms`, `Display lag = ~8.00 ms`), `LATCH_MISS=0`, `FRAME_OVERRUN=0`, `SLOW_DRAW=0`, `QUEUE_DRAIN=0`, `wait=1.87ms (tgt=1.85)`, `phaseErr=-0.05ms`; `DisplayMonitor` и `VsyncAnchor` бесшовно отслеживают динамическое переключение герцовки `60 <-> 120 <-> 165 <-> 185 Hz` без ложных watchdog и залипания статусов.
+- Подготовлен `stage5_bench.patch`: реализованы `SensorProbe` (порог дельты `0.08 ms`, буфер 16K, рекомендация `0.2–18.0 ms`), `WaveRunner` (нормализованные координаты, защита `TouchTimestamps` через `setSyntheticInputActive`, проверка `executedEvents >= 4`, чистый `~WaveRunner()` join) и `ReportBuilder` (двухслойные статусы, источник Hz, без упоминаний root).
