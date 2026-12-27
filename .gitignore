@@ -1,0 +1,18 @@
+# Build artifacts
+build/
+.cache/
+*.geode
+*.o
+*.so
+
+# Editor & temp backups
+*.bak
+*.orig
+*.rej
+*.patch
+*~
+.DS_Store
+
+# Context dumps
+bmi_ctx.txt
+bmi_audit.txt
