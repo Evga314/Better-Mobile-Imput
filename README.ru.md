@@ -57,18 +57,62 @@
 
 ## Сборка из исходников
 
-Требования: **Geode SDK `6.2.0`**, **Android NDK r29** (или совместимый), **CMake 3.21+**, **Ninja**, а также инструменты Android (`javac` + `d8` + `android.jar`) для генерации DEX-заголовка Java-моста.
+Файл `src/platform/android/touch_bridge_dex.hpp` (скомпилированный из `java/evga314/bmi/BmiTouchBridge.java`) уже включён в репозиторий, поэтому вы можете собрать C++-мод сразу, без установки JDK и Android Build-Tools (`d8`).
+
+### Необходимые инструменты (для всех систем)
+- **Geode SDK `6.2.0`** (переменная окружения `GEODE_SDK`) и **Geode CLI** (`geode`)
+- **Android NDK r29** (или совместимый, переменная окружения `ANDROID_NDK_ROOT`)
+- **CMake 3.21+** и **Ninja**
+
+### Windows / Linux / macOS (ПК)
+
+Самый простой способ — через Geode CLI:
 
 ```bash
-# 1. Сгенерировать src/platform/android/touch_bridge_dex.hpp из java/evga314/bmi/BmiTouchBridge.java
-./scripts/build_dex.sh
+geode build -p android64
+```
 
-# 2. Сконфигурировать и собрать под Android64
-cmake -B build -G Ninja     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake"     -DANDROID_ABI=arm64-v8a     -DANDROID_PLATFORM=android-23     -DANDROID_STL=c++_shared     -DGEODE_TARGET_PLATFORM=Android64     -DCMAKE_BUILD_TYPE=RelWithDebInfo
+Либо вручную через CMake + Ninja (в Windows CMD используйте `%ANDROID_NDK_ROOT%`, в PowerShell — `$env:ANDROID_NDK_ROOT`):
+
+```bash
+cmake -B build -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=arm64-v8a \
+    -DANDROID_PLATFORM=android-23 \
+    -DANDROID_STL=c++_shared \
+    -DGEODE_TARGET_PLATFORM=Android64 \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo
 
 cmake --build build
 ```
 
+### Android arm64 (напрямую в Termux)
+
+При нативной сборке прямо на Android-устройстве в Termux необходимо передать хостовый компилятор Termux в подпроект `Codegen` — иначе CMake попытается слинковать хостовый `Codegen` через NDK-компилятор (ошибка `cannot open Scrt1.o`):
+
+```bash
+cmake -B build -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=arm64-v8a \
+    -DANDROID_PLATFORM=android-23 \
+    -DANDROID_STL=c++_shared \
+    -DGEODE_TARGET_PLATFORM=Android64 \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    -DGEODE_CODEGEN_CMAKE_ARGS="-DCMAKE_C_COMPILER=$(command -v clang);-DCMAKE_CXX_COMPILER=$(command -v clang++)"
+
+cmake --build build
+```
+
+Готовый файл мода появится по пути `build/evga314.better_mobile_input.geode`.
+
+### Пересборка DEX для Java-моста (опционально)
+
+Требуется только если вы изменяете `java/evga314/bmi/BmiTouchBridge.java` (или хотите самостоятельно пересобрать и проверить `src/platform/android/touch_bridge_dex.hpp`). Понадобятся **JDK (`javac`)** и **Android SDK Build-Tools (`d8` + `android.jar`)**:
+
+```bash
+./scripts/build_dex.sh
+```
+*(На Windows скрипт запускается через Git Bash или WSL.)*
 ---
 
 ## Опциональное дополнение (Root / KernelSU)

@@ -46,7 +46,7 @@
 
 Geode-мод на Android — это нативная `.so`-библиотека без собственного APK, поэтому она не может напрямую положить `.class`-файлы в пакет Geometry Dash.
 
-- Скрипт [`scripts/build_dex.sh`](../scripts/build_dex.sh) компилирует [`java/evga314/bmi/BmiTouchBridge.java`](../java/evga314/bmi/BmiTouchBridge.java) через `javac` + `d8` в байткод `.dex` и генерирует заголовок `src/platform/android/touch_bridge_dex.hpp` (массив байтов `kBmiTouchBridgeDex[]`, добавлен в `.gitignore`).
+- Скрипт [`scripts/build_dex.sh`](../scripts/build_dex.sh) компилирует [`java/evga314/bmi/BmiTouchBridge.java`](../java/evga314/bmi/BmiTouchBridge.java) через `javac` + `d8` в байткод `.dex` и генерирует заголовок `src/platform/android/touch_bridge_dex.hpp` (массив байтов `kBmiTouchBridgeDex[]`, хранится в репозитории, чтобы сборка на ПК и в Termux не требовала `javac`/`d8`; любой желающий может проверить `BmiTouchBridge.java` и пересобрать его через `./scripts/build_dex.sh`).
 - Во время запуска `src/platform/android/touch_bridge.cpp` передаёт эти байты напрямую в `dalvik.system.InMemoryDexClassLoader` (Android 8+, API 26+) без записи временных файлов на диск.
 - Загруженный в память класс `BmiTouchBridge` решает 4 задачи:
   1. вызывает `View.requestUnbufferedDispatch(SOURCE_ANY)` (Android 11+);

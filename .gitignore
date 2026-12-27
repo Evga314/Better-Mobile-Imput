@@ -21,8 +21,6 @@ tools/wave_test
 bmi_ctx.txt
 bmi_audit.txt
 
-# Auto-generated embedded DEX header (rebuilt via scripts/build_dex.sh)
-src/platform/android/touch_bridge_dex.hpp
 
 # Internal development notes & local helper scripts (kept locally, excluded from public repo)
 docs/STATE.md

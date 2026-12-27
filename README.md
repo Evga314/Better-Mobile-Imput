@@ -57,18 +57,62 @@ Full methodology, raw numbers, and wave screenshots are documented in [`docs/BEN
 
 ## Building from Source
 
-Requirements: **Geode SDK `6.2.0`**, **Android NDK r29** (or compatible), **CMake 3.21+**, **Ninja**, and Android build tools (`javac` + `d8` + `android.jar`) to generate the Java bridge DEX header.
+`src/platform/android/touch_bridge_dex.hpp` (compiled from `java/evga314/bmi/BmiTouchBridge.java`) is included in the repository so you can compile the C++ mod right away without installing JDK or Android Build-Tools (`d8`).
+
+### Prerequisites (All Platforms)
+- **Geode SDK `6.2.0`** (`GEODE_SDK` environment variable set) & **Geode CLI** (`geode`)
+- **Android NDK r29** (or compatible, `ANDROID_NDK_ROOT` environment variable set)
+- **CMake 3.21+** and **Ninja**
+
+### Windows / Linux / macOS (Desktop)
+
+The easiest way is using Geode CLI directly:
 
 ```bash
-# 1. Generate src/platform/android/touch_bridge_dex.hpp from java/evga314/bmi/BmiTouchBridge.java
-./scripts/build_dex.sh
+geode build -p android64
+```
 
-# 2. Configure & build for Android64
-cmake -B build -G Ninja     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake"     -DANDROID_ABI=arm64-v8a     -DANDROID_PLATFORM=android-23     -DANDROID_STL=c++_shared     -DGEODE_TARGET_PLATFORM=Android64     -DCMAKE_BUILD_TYPE=RelWithDebInfo
+Or manually with CMake + Ninja (replace `$ANDROID_NDK_ROOT` with `%ANDROID_NDK_ROOT%` on Windows CMD or `$env:ANDROID_NDK_ROOT` in PowerShell):
+
+```bash
+cmake -B build -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=arm64-v8a \
+    -DANDROID_PLATFORM=android-23 \
+    -DANDROID_STL=c++_shared \
+    -DGEODE_TARGET_PLATFORM=Android64 \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo
 
 cmake --build build
 ```
 
+### Android arm64 (Directly in Termux)
+
+When building natively on an Android phone in Termux, pass the host Termux compiler to Geode's `Codegen` sub-build — otherwise CMake tries to link the host `Codegen` tool with the NDK cross-compiler (`cannot open Scrt1.o`):
+
+```bash
+cmake -B build -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=arm64-v8a \
+    -DANDROID_PLATFORM=android-23 \
+    -DANDROID_STL=c++_shared \
+    -DGEODE_TARGET_PLATFORM=Android64 \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    -DGEODE_CODEGEN_CMAKE_ARGS="-DCMAKE_C_COMPILER=$(command -v clang);-DCMAKE_CXX_COMPILER=$(command -v clang++)"
+
+cmake --build build
+```
+
+The resulting `.geode` package is created in `build/evga314.better_mobile_input.geode`.
+
+### Rebuilding the Java Bridge DEX (Optional)
+
+Only needed if you modify `java/evga314/bmi/BmiTouchBridge.java` (or want to independently verify `src/platform/android/touch_bridge_dex.hpp`). Requires **JDK (`javac`)** and **Android SDK Build-Tools (`d8` + `android.jar`)**:
+
+```bash
+./scripts/build_dex.sh
+```
+*(On Windows, run this via Git Bash or WSL.)*
 ---
 
 ## Optional Companion (Root / KernelSU)

@@ -46,7 +46,7 @@ Three threads matter for Geometry Dash latency on Android:
 
 A Geode mod on Android is a native `.so` shared library without its own APK, so it cannot ship Java classes directly inside Geometry Dash's APK.
 
-- [`scripts/build_dex.sh`](../scripts/build_dex.sh) compiles [`java/evga314/bmi/BmiTouchBridge.java`](../java/evga314/bmi/BmiTouchBridge.java) with `javac` + `d8` into Android `.dex` bytecode and embeds it as a `uint8_t[]` array in `src/platform/android/touch_bridge_dex.hpp` (auto-generated and gitignored).
+- [`scripts/build_dex.sh`](../scripts/build_dex.sh) compiles [`java/evga314/bmi/BmiTouchBridge.java`](../java/evga314/bmi/BmiTouchBridge.java) with `javac` + `d8` into Android `.dex` bytecode and embeds it as a `uint8_t[]` array in `src/platform/android/touch_bridge_dex.hpp` (auto-generated and committed to the repo so desktop/Termux builds do not require `javac`/`d8`; anyone can audit `BmiTouchBridge.java` and regenerate it via `./scripts/build_dex.sh`).
 - At runtime, `src/platform/android/touch_bridge.cpp` feeds that byte buffer directly into `dalvik.system.InMemoryDexClassLoader` (Android 8+, API 26+) with zero temporary files written to disk.
 - The loaded `BmiTouchBridge` class handles four Android-side tasks:
   1. calling `View.requestUnbufferedDispatch(SOURCE_ANY)` (Android 11+);
