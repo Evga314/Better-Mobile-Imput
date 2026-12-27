@@ -2,11 +2,11 @@
 
 **English** | [Русский](README.ru.md)
 
-A Geode mod for **Geometry Dash on Android** that cuts touch and display latency, stabilizes frame pacing, and ships with an Android-patched **Click Between Frames** engine plus built-in precision tests.
+A Geode mod for **Geometry Dash on Android** that enchance input stability, reduce input-lag, stabilizes frame pacing, and ships with an Android-patched **Click Between Frames** engine plus built-in precision tests.
 
 **Android only. No root required.**
 
-> **Status — Public Beta (`v0.3.0-beta.1`):** Core features are working and benchmarked, but more device testing, polish, and a custom logo are still in progress. Bug reports and device feedback are very welcome — open a GitHub Issue and attach the `.txt` report exported from the **Tests** tab!
+> **Status — Public Beta (`v0.3.0-beta.1`):** Core features are working and benchmarked, but more device testing and polish are still in progress. Bug reports and device feedback are very welcome — open a GitHub Issue and attach the `.txt` report exported from the **Tests** tab!
 
 > **Compatibility:** Incompatible with standalone **Click Between Frames** (`syzzi.click_between_frames`) and **CBF Lite** (`zmx.cbf-lite`), because an Android-patched CBF engine is built in. You can disable CBF at any time in the BMI menu for 100% vanilla physics with no CBF watermark.
 
