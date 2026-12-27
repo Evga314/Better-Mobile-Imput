@@ -39,4 +39,8 @@ struct ViewHierarchyLookup {
 
 ViewHierarchyLookup findActivityViews(JNIEnv* env, jobject activity);
 
+// One-shot JNI fallback for DisplayMonitor when EGL compositor timing is unavailable.
+// Returns refresh rate in Hz (e.g. 60.0, 120.0, 185.0), or 0.0f on failure.
+float queryDisplayRefreshRateHz();
+
 } // namespace bmi::platform

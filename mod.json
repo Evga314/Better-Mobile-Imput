@@ -5,7 +5,7 @@
     },
     "id": "evga314.better_mobile_input",
     "name": "Better Mobile Input",
-    "version": "v0.3.0-alpha.4",
+    "version": "v0.3.0-alpha.5",
     "developer": "Evga314",
     "description": "Low-latency Android input, frame-pacing, and embedded Android-tuned Click Between Frames (CBF) in a modular architecture.",
     "incompatibilities": {

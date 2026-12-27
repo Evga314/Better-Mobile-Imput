@@ -11,6 +11,11 @@ add_library(${PROJECT_NAME} SHARED
     src/core/config.cpp
     src/platform/android/jni_env.cpp
     src/platform/android/touch_bridge.cpp
+    src/platform/android/egl_hooks.cpp
+    src/platform/android/adpf_session.cpp
+    src/sync/display_monitor.cpp
+    src/sync/vsync_anchor.cpp
+    src/sync/frame_pacer.cpp
     src/bench/trace_collector.cpp
     src/physics/sim_clock.cpp
     src/physics/custom_tps.cpp

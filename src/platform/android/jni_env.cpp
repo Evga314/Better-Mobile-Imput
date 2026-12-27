@@ -317,4 +317,76 @@ ViewHierarchyLookup findActivityViews(JNIEnv* env, jobject activity) {
     return out;
 }
 
+float queryDisplayRefreshRateHz() {
+    JniScope jni;
+    if (!jni) return 0.0f;
+    JNIEnv* env = jni.env;
+
+    auto actLookup = findActiveActivity(env);
+    if (!actLookup.activity) return 0.0f;
+    jobject act = actLookup.activity;
+
+    jobject display = nullptr;
+
+    // 1. Prefer Activity.getDisplay() on Android 11+ (API 30+)
+    jclass actCls = env->GetObjectClass(act);
+    if (actCls) {
+        jmethodID getDispMid = env->GetMethodID(actCls, "getDisplay", "()Landroid/view/Display;");
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            getDispMid = nullptr;
+        }
+        if (getDispMid) {
+            display = env->CallObjectMethod(act, getDispMid);
+            if (env->ExceptionCheck()) {
+                env->ExceptionClear();
+                display = nullptr;
+            }
+        }
+
+        // 2. Fallback: Activity.getWindowManager().getDefaultDisplay() (API 23+)
+        if (!display) {
+            jmethodID getWmMid = env->GetMethodID(actCls, "getWindowManager", "()Landroid/view/WindowManager;");
+            if (env->ExceptionCheck()) { env->ExceptionClear(); getWmMid = nullptr; }
+            if (getWmMid) {
+                jobject wm = env->CallObjectMethod(act, getWmMid);
+                if (!env->ExceptionCheck() && wm) {
+                    jclass wmCls = env->GetObjectClass(wm);
+                    jmethodID defDispMid = wmCls ? env->GetMethodID(wmCls, "getDefaultDisplay", "()Landroid/view/Display;") : nullptr;
+                    if (wmCls) env->DeleteLocalRef(wmCls);
+                    if (!env->ExceptionCheck() && defDispMid) {
+                        display = env->CallObjectMethod(wm, defDispMid);
+                        if (env->ExceptionCheck()) { env->ExceptionClear(); display = nullptr; }
+                    } else if (env->ExceptionCheck()) {
+                        env->ExceptionClear();
+                    }
+                    env->DeleteLocalRef(wm);
+                } else if (env->ExceptionCheck()) {
+                    env->ExceptionClear();
+                }
+            }
+        }
+        env->DeleteLocalRef(actCls);
+    }
+    env->DeleteLocalRef(act);
+
+    if (!display) return 0.0f;
+
+    float hz = 0.0f;
+    jclass dispCls = env->GetObjectClass(display);
+    jmethodID getRateMid = dispCls ? env->GetMethodID(dispCls, "getRefreshRate", "()F") : nullptr;
+    if (dispCls) env->DeleteLocalRef(dispCls);
+    if (!env->ExceptionCheck() && getRateMid) {
+        hz = static_cast<float>(env->CallFloatMethod(display, getRateMid));
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            hz = 0.0f;
+        }
+    } else if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+    }
+    env->DeleteLocalRef(display);
+    return hz;
+}
+
 } // namespace bmi::platform
