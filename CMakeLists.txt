@@ -13,6 +13,8 @@ add_library(${PROJECT_NAME} SHARED
     src/platform/android/touch_bridge.cpp
     src/bench/trace_collector.cpp
     src/physics/sim_clock.cpp
+    src/physics/custom_tps.cpp
+    src/physics/spawn_sync.cpp
     src/physics/cbf_adapter.cpp
     third_party/cbf_upstream/main.cpp
 )

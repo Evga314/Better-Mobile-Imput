@@ -17,7 +17,7 @@ $on_mod(Loaded) {
     bmi::physics::cbf_adapter::init();
 
     log::info(
-        "Better Mobile Input {} loaded (Geode {}, Stage 2 Input + CBF)\n[Config]\n{}[Status]\n{}",
+        "Better Mobile Input {} loaded (Geode {}, Stage 3 CBF Extensions)\n[Config]\n{}[Status]\n{}",
         Mod::get()->getVersion().toVString(),
         Loader::get()->getVersion().toVString(),
         cfg.formatSummary(),

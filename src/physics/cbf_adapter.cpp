@@ -1,10 +1,10 @@
 #include "cbf_adapter.hpp"
+#include "custom_tps.hpp"
 #include "sim_clock.hpp"
+#include "spawn_sync.hpp"
 #include "../bench/trace_collector.hpp"
 #include "../core/config.hpp"
 #include "../core/status.hpp"
-#include <algorithm>
-#include <cmath>
 
 namespace bmi::physics::cbf_adapter {
 
@@ -24,6 +24,11 @@ void syncSettingsFromConfig() {
 
     applyUpstreamSettings(en, cos, sm, pf);
 
+    if (!en || !cfg.customTpsSupport.load(std::memory_order_relaxed)) {
+        CustomTpsTracker::get().reset(true);
+    }
+    MidStepSpawnSync::get().syncRuntimeStatus();
+
     auto& status = bmi::core::StatusRegistry::get();
     if (en && pf) {
         status.setRuntime(
@@ -40,25 +45,31 @@ void syncSettingsFromConfig() {
     }
 }
 
-void onFrameStart(bool /*skipped*/) {
+void onFrameStart(bool skipped) {
     bmi::bench::TraceCollector::get().poll();
+    if (skipped) {
+        MidStepSpawnSync::get().clear();
+        CustomTpsTracker::get().reset(false);
+    }
 }
 
 void onLevelReset() {
+    MidStepSpawnSync::get().clear();
     AndroidSimClock::get().reset();
+    CustomTpsTracker::get().reset(false);
     bmi::bench::TraceCollector::get().onReset();
 }
 
-void onCalculateSteps(PlayLayer* /*pl*/, double /*modifiedDelta*/, float /*timewarp*/, bool /*cbfDisabled*/) {
-    // Stage 3: CustomTpsTracker::onFrame
+void onCalculateSteps(PlayLayer* pl, double modifiedDelta, float timewarp, bool cbfDisabled) {
+    CustomTpsTracker::get().onFrame(pl, modifiedDelta, timewarp, cbfDisabled);
 }
 
 void onProcessCommands() {
-    // Stage 3: CustomTpsTracker::onProcessCommands
+    CustomTpsTracker::get().onProcessCommands();
 }
 
-int calculateVanillaStepCount(double delta, float timewarp, bool /*forceVanilla*/) {
-    return static_cast<int>(std::round(std::max(1.0, ((delta * 60.0) / std::min(1.0f, timewarp)) * 4.0)));
+int calculateVanillaStepCount(double delta, float timewarp, bool forceVanilla) {
+    return CustomTpsTracker::get().calculateVanillaStepCount(delta, timewarp, forceVanilla);
 }
 
 bool tryBuildAndroidStepQueue(
@@ -79,14 +90,16 @@ bool tryBuildAndroidStepQueue(
     );
 }
 
-ButtonHookGuard beforeHandleButton(PlayLayer* pl, bool /*midStep*/) {
+ButtonHookGuard beforeHandleButton(PlayLayer* pl, bool midStep) {
     bmi::bench::TraceCollector::get().onExec(pl);
-    // Stage 3: MidStepSpawnSync::beforeHandleButton
-    return {};
+    auto cap = MidStepSpawnSync::get().beforeHandleButton(pl, midStep);
+    return ButtonHookGuard{cap.em, cap.prevCount};
 }
 
-void afterHandleButton(const ButtonHookGuard& /*guard*/) {
-    // Stage 3: MidStepSpawnSync::afterHandleButton
+void afterHandleButton(const ButtonHookGuard& guard) {
+    MidStepSpawnSync::get().afterHandleButton(
+        MidStepSpawnSync::Capture{guard.effectManager, guard.prevSpawnCnt}
+    );
 }
 
 } // namespace bmi::physics::cbf_adapter
