@@ -6,6 +6,9 @@ project(BetterMobileInput VERSION 0.3.0)
 
 add_library(${PROJECT_NAME} SHARED
     src/main.cpp
+    src/core/clock.cpp
+    src/core/status.cpp
+    src/core/config.cpp
 )
 
 if (NOT DEFINED ENV{GEODE_SDK})

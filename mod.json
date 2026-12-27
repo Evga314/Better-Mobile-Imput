@@ -5,7 +5,7 @@
     },
     "id": "evga314.better_mobile_input",
     "name": "Better Mobile Input",
-    "version": "v0.3.0-alpha.1",
+    "version": "v0.3.0-alpha.2",
     "developer": "Evga314",
     "description": "Low-latency Android input, frame-pacing, and embedded Android-tuned Click Between Frames (CBF) in a modular architecture.",
     "incompatibilities": {
@@ -23,5 +23,148 @@
         "gameplay",
         "enhancement"
     ],
-    "settings": {}
+    "settings": {
+        "input-category": {
+            "type": "title",
+            "name": "Touch Input (No Physics Changes)"
+        },
+        "unbuffered-input": {
+            "type": "bool",
+            "name": "Unbuffered Touch Input",
+            "description": "Calls View.requestUnbufferedDispatch (Android 11+) to bypass VSync touch batching for 1:1 raw touch delivery.",
+            "default": true
+        },
+        "filter-action-move": {
+            "type": "bool",
+            "name": "Filter ACTION_MOVE in Classic Levels",
+            "description": "Drops redundant finger-move spam at the Java layer during unpaused classic gameplay to reduce GC/queue jitter. Auto-disables in Platformer, Pause, Menus, Editor, and Popups.",
+            "default": true
+        },
+        "display-category": {
+            "type": "title",
+            "name": "Display & Frame Pacing"
+        },
+        "disable-vsync": {
+            "type": "bool",
+            "name": "Disable VSync (SwapInterval 0)",
+            "description": "Switches EGL to async mode to remove triple-buffer VSync latency and prevent half-rate drops.",
+            "default": true
+        },
+        "enable-fps-limit": {
+            "type": "bool",
+            "name": "Enable Post-Swap FPS Limiter",
+            "description": "Paces frames right after eglSwapBuffers so touch input is never stalled behind frame sleep.",
+            "default": true
+        },
+        "target-fps": {
+            "type": "int",
+            "name": "Target FPS (0 = Auto Hz)",
+            "description": "0 automatically matches active display refresh rate; otherwise valid range is 30 - 2400 FPS.",
+            "default": 0,
+            "min": 0,
+            "max": 2400,
+            "enable-if": "enable-fps-limit"
+        },
+        "soft-pll": {
+            "type": "bool",
+            "name": "Hardware VSync Anchor",
+            "description": "Locks post-swap wakeup to SurfaceFlinger live hardware latch timestamps. Automatically pauses if Target FPS differs from screen Hz or Disable VSync is OFF.",
+            "default": true,
+            "enable-if": "enable-fps-limit"
+        },
+        "pll-margin-ms": {
+            "type": "float",
+            "name": "VSync Safety Margin (ms)",
+            "description": "Target cushion before hardware latch (0.10 - 12.00 ms, default 1.25 ms). Lower reduces latency; higher adds headroom on heavy levels or 60 Hz displays.",
+            "default": 1.25,
+            "min": 0.1,
+            "max": 12.0,
+            "control": {
+                "slider": true,
+                "slider-step": 0.05
+            },
+            "enable-if": "enable-fps-limit && soft-pll"
+        },
+        "notify-desync": {
+            "type": "bool",
+            "name": "Notify on Sync Drift (Pause/Exit)",
+            "description": "Shows a brief notification on pause or level exit if sustained frame sync drift occurred during the attempt.",
+            "default": true,
+            "enable-if": "enable-fps-limit && soft-pll"
+        },
+        "adpf-hint": {
+            "type": "bool",
+            "name": "Android ADPF Performance Hint",
+            "description": "Optional (Android 13+): reports GLThread frame work to PowerHAL via APerformanceHintManager.",
+            "default": false
+        },
+        "cbf-category": {
+            "type": "title",
+            "name": "Physics (Embedded CBF)"
+        },
+        "cbf-enabled": {
+            "type": "bool",
+            "name": "Enable Click Between Frames",
+            "description": "Registers inputs at sub-tick precision between frames. Disable to run pure BMI with 100% vanilla physics and no CBF watermark.",
+            "default": true
+        },
+        "click-on-steps": {
+            "type": "bool",
+            "name": "Click on Steps (240 TPS)",
+            "description": "Snaps inputs to 240 TPS physics step boundaries (vanilla-equivalent physics).",
+            "default": false,
+            "enable-if": "cbf-enabled"
+        },
+        "safe-mode": {
+            "type": "bool",
+            "name": "Safe Mode",
+            "description": "Disables progress and stats submission on rated levels while CBF is active.",
+            "default": false,
+            "enable-if": "cbf-enabled"
+        },
+        "precision-fix": {
+            "type": "bool",
+            "name": "Android Precision Fix",
+            "description": "Uses a monotonic simulation clock anchored to extraDelta so sub-tick inputs stay aligned with physics steps.",
+            "default": true,
+            "enable-if": "cbf-enabled"
+        },
+        "input-window-ms": {
+            "type": "float",
+            "name": "Android Input Window (ms)",
+            "description": "Delivery buffer before physics step window to prevent boundary clipping (0.0 - 20.0 ms, default 1.5 ms; requires Precision Fix).",
+            "default": 1.5,
+            "min": 0.0,
+            "max": 20.0,
+            "control": {
+                "slider": true,
+                "slider-step": 0.1
+            },
+            "enable-if": "cbf-enabled && precision-fix"
+        },
+        "custom-tps-support": {
+            "type": "bool",
+            "name": "Custom TPS Support (Experimental)",
+            "description": "Auto-detects non-240 TPS from external mods for compatibility/testing. Warning: altering TPS is considered cheating on leaderboards/lists. Keep OFF for vanilla 240 TPS.",
+            "default": false,
+            "enable-if": "cbf-enabled"
+        },
+        "midstep-spawn-sync": {
+            "type": "bool",
+            "name": "Sync Mid-Step Spawns (Experimental)",
+            "description": "Defers delayed Spawn triggers queued inside a CBF mid-step click to the next tick so Move/Rotate and Spawn stay in vanilla order.",
+            "default": false,
+            "enable-if": "cbf-enabled"
+        },
+        "diag-category": {
+            "type": "title",
+            "name": "Diagnostics"
+        },
+        "debug-logging": {
+            "type": "bool",
+            "name": "Debug Telemetry Logging",
+            "description": "Logs sync status, latch misses, slow drawScene, and frame overruns to the Geode log.",
+            "default": false
+        }
+    }
 }
