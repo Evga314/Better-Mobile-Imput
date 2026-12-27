@@ -1,4 +1,10 @@
 #!/system/bin/sh
+# Why this script generates src/platform/android/touch_bridge_dex.hpp:
+# A Geode mod on Android is a native .so without its own APK, so it cannot package
+# Java classes inside GD's APK. This script compiles java/evga314/bmi/BmiTouchBridge.java
+# into Android DEX bytecode and embeds it as a C++ byte array loaded at runtime via
+# dalvik.system.InMemoryDexClassLoader (Android 8+, zero temp files on disk).
+
 set -e
 
 DIR="${BMI_DIR:-$HOME/better-mobile-input}"

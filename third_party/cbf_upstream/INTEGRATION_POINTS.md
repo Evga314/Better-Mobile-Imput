@@ -1,10 +1,12 @@
-# Точки интеграции с `cbf_upstream` (v1.5.2)
+# Integration Points with `cbf_upstream` (v1.5.2)
 
-Файлы в этой директории повторяют оригинальный Click Between Frames `v1.5.2` (`5c393e4`) с минимальным набором точечных вызовов адаптера `src/physics/cbf_adapter.hpp` (активируются при `BMI_EMBEDDED_CBF=1` / `GEODE_IS_ANDROID`):
+**English** | [Русский](INTEGRATION_POINTS.ru.md)
 
-1. **`buildStepQueue`**: делегирование построения очереди шагов в `cbf_adapter::tryBuildAndroidStepQueue(...)` (Android `SimClock`).
-2. **`popStepQueue`**: обёртка вокруг `playLayer->handleButton(...)` — `cbf_adapter::beforeHandleButton(...)` / `afterHandleButton(...)` (трассировка `onExec` + `MidStepSpawnSync` на Этапе 3).
-3. **`calculateStepCount`**: вызов `cbf_adapter::calculateVanillaStepCount(...)` (поддержка `CustomTps` на Этапе 3; по умолчанию — точная ванильная формула 240 TPS).
-4. **`PlayLayer::resetLevel` и `GJBaseGameLayer::calculateSteps` / `processCommands`**: вызовы `onLevelReset()`, `onCalculateSteps(...)`, `onProcessCommands()`.
-5. **`onFrameStart`**: гарантированное обновление `currentFrameTime = getCurrentTimestamp()` на Android и вызов `cbf_adapter::onFrameStart(skipped)`.
-6. **Конфигурация (`#ifdef BMI_EMBEDDED_CBF`)**: вместо собственного `$on_mod(Loaded)` предоставляется единая функция `bmi::physics::cbf_adapter::applyUpstreamSettings(...)`.
+Files in this directory mirror upstream **Click Between Frames `v1.5.2`** (`5c393e4`, by **syzzi**, MIT License) with a minimal set of adapter calls into `src/physics/cbf_adapter.hpp` (active when `BMI_EMBEDDED_CBF=1` / `GEODE_IS_ANDROID`):
+
+1. **`buildStepQueue`**: delegates Android step-queue construction to `cbf_adapter::tryBuildAndroidStepQueue(...)` (`AndroidSimClock`).
+2. **`popStepQueue`**: wraps `playLayer->handleButton(...)` with `cbf_adapter::beforeHandleButton(...)` / `afterHandleButton(...)` (`TraceCollector::onExec` + `MidStepSpawnSync`).
+3. **`calculateStepCount`**: delegates to `cbf_adapter::calculateVanillaStepCount(...)` (`CustomTpsTracker`; defaults to the exact vanilla 240 TPS formula).
+4. **`PlayLayer::resetLevel` and `GJBaseGameLayer::calculateSteps` / `processCommands`**: calls `onLevelReset()`, `onCalculateSteps(...)`, and `onProcessCommands()`.
+5. **`onFrameStart`**: guarantees `currentFrameTime = getCurrentTimestamp()` is updated on Android and calls `cbf_adapter::onFrameStart(skipped)`.
+6. **Configuration (`#ifdef BMI_EMBEDDED_CBF`)**: replaces standalone `$on_mod(Loaded)` with a single `bmi::physics::cbf_adapter::applyUpstreamSettings(...)` entry point.

@@ -1,3 +1,9 @@
+// AndroidSimClock overview:
+// Anchors CBF sub-tick evaluation to CLOCK_MONOTONIC + PlayLayer::m_extraDelta:
+//   targetEnd = t_frame - extraWall - 0.5 * stepWallDur - inputWindowMs
+// This eliminates Android frame-delta jitter and prevents late OS touch packets from
+// being clamped to physics step boundaries (0% clamped when Input Window is calibrated).
+
 #include "sim_clock.hpp"
 #include "../bench/trace_collector.hpp"
 #include "../core/config.hpp"

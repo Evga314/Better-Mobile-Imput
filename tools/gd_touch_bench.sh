@@ -72,7 +72,7 @@ fi
 
 PID=$(su -c "pidof $PKG" | awk '{print $1}')
 if [ -z "$PID" ]; then
-    echo "GD ($PKG) не запущена. Открой игру и повтори."
+    echo "GD ($PKG) is not running. Launch the game and try again."
     exit 1
 fi
 
@@ -91,7 +91,7 @@ echo "PID=$PID | wave_test: hold=${HOLD_MS}ms rel=${REL_MS}ms cycles=${CYCLES}"
 cat "$SF_ENV" 2>/dev/null || true
 
 echo ""
-echo "Переключись в GD (уровень 154686609, мини-волна 4x Free Mode) — старт замера через ${DELAY_S} сек..."
+echo "Switch to GD (level 154686609, mini-wave 4x Free Mode) - starting benchmark in ${DELAY_S}s..."
 sleep "$DELAY_S"
 
 LOG_OFFSET=0

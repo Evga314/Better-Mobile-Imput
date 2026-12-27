@@ -1,5 +1,7 @@
 # Better Mobile Input (BMI)
 
+**English** | [Русский](README.ru.md)
+
 A Geode mod for **Geometry Dash on Android** that cuts touch and display latency, stabilizes frame pacing, and ships with an Android-patched **Click Between Frames** engine plus built-in precision tests.
 
 **Android only. No root required.**
@@ -32,7 +34,7 @@ Tested on **ASUS ROG Phone 9** (Android 16, 185 Hz / 185 FPS, stock SurfaceFling
 | Render → Display (`SF post2present`) | `35.83 ms` | `35.67 ms` | **`12.28 ms`** |
 | **Total Touch → Display (`p50 / p95`)** | `~39.80 / ~42.39 ms` | `~39.68 / ~42.53 ms` | **`~18.85 / ~22.89 ms`** |
 
-Full methodology, raw numbers, and wave screenshots are documented in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+Full methodology, raw numbers, and wave screenshots are documented in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) ([Русский](docs/BENCHMARKS.ru.md)). For contributors, see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) ([Русский](docs/ARCHITECTURE.ru.md)).
 
 ---
 
@@ -45,7 +47,8 @@ Full methodology, raw numbers, and wave screenshots are documented in [`docs/BEN
 ├── resources/            # Bundled SIL OFL fonts for Cyrillic UI rendering
 ├── scripts/build_dex.sh  # Compiles BmiTouchBridge.java -> embedded DEX header
 ├── tools/                # Reproducible benchmark suite (gd_touch_probe, gd_touch_bench.sh, wave_test.c)
-├── docs/BENCHMARKS.md    # Full benchmark methodology & comparison data
+├── docs/ARCHITECTURE.md  # System architecture, threads, DEX bridge & SimClock (EN / RU)
+├── docs/BENCHMARKS.md    # Full benchmark methodology & comparison data (EN / RU)
 ├── about.md              # Geode Index mod description
 └── mod.json              # Geode manifest (v0.3.0-beta.1, Geode 6.2.0, GD 2.2091)
 ```
@@ -61,13 +64,7 @@ Requirements: **Geode SDK `6.2.0`**, **Android NDK r29** (or compatible), **CMak
 ./scripts/build_dex.sh
 
 # 2. Configure & build for Android64
-cmake -B build -G Ninja \
-    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
-    -DANDROID_ABI=arm64-v8a \
-    -DANDROID_PLATFORM=android-23 \
-    -DANDROID_STL=c++_shared \
-    -DGEODE_TARGET_PLATFORM=Android64 \
-    -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake -B build -G Ninja     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake"     -DANDROID_ABI=arm64-v8a     -DANDROID_PLATFORM=android-23     -DANDROID_STL=c++_shared     -DGEODE_TARGET_PLATFORM=Android64     -DCMAKE_BUILD_TYPE=RelWithDebInfo
 
 cmake --build build
 ```

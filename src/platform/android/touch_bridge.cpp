@@ -1,3 +1,10 @@
+// In-memory DEX bridge overview:
+// Loads compiled BmiTouchBridge.java bytecode (touch_bridge_dex.hpp) into Android's
+// dalvik.system.InMemoryDexClassLoader (API 26+) so this native .so mod can call
+// View.requestUnbufferedDispatch, filter Classic ACTION_MOVE events, sample ns touch
+// timestamps for SensorProbe, and open Android's Share Sheet without writing temp files.
+// All View mutations run on the Android UI thread; JNI env is acquired per-thread.
+
 #include "touch_bridge.hpp"
 #include "jni_env.hpp"
 #include "touch_bridge_dex.hpp"

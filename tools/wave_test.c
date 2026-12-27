@@ -117,7 +117,8 @@ int main(int argc, char** argv) {
     }
 
     printf("Virtual touchscreen created. Hold=%.3fms Release=%.3fms Cycles=%d\n", hold_ms, rel_ms, cycles);
-    printf("Переключись в GD (волна в пустом уровне) — старт через %d сек...\n", delay_sec);
+    printf("Switch to GD (open wave level) - starting in %d s...
+", delay_sec);
     fflush(stdout);
     sleep((unsigned int)delay_sec);
 

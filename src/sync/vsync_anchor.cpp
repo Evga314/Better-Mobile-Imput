@@ -1,3 +1,8 @@
+// Hardware VSync Anchor overview:
+// Uses EGL_ANDROID_get_frame_timestamps (latch/present/renderComplete) to schedule each
+// frame wakeup at: nextLatch - (emaWork + safetyMargin), keeping SurfaceFlinger's queue
+// at minimum depth (~1 frame instead of 2-3) without requiring root.
+
 #include "vsync_anchor.hpp"
 #include "../core/clock.hpp"
 #include "../core/config.hpp"

@@ -28,6 +28,5 @@ src/platform/android/touch_bridge_dex.hpp
 docs/STATE.md
 docs/ROADMAP.md
 docs/TEST_PLAN.md
-docs/ARCHITECTURE.md
 scripts/dev.sh
 scripts/pack_ctx.sh

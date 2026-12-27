@@ -1,5 +1,7 @@
 # Benchmarks & Methodology
 
+**English** | [Русский](BENCHMARKS.ru.md)
+
 This document records the controlled three-way comparison between **Vanilla GD 2.2091 (RobTop Click Between Steps)**, **Stock Click Between Frames (syzzi)**, and **Better Mobile Input (BMI) + Android-Patched CBF**.
 
 ---

@@ -1,3 +1,9 @@
+// MidStepSpawnSync overview:
+// Fixes CBF physics/trigger ordering bugs where a mid-step click queues a delayed Spawn
+// trigger that would otherwise fire before Move/Rotate triggers on the same tick.
+// Buffers newly added m_spawnTriggerActions entries during mid-step handleButton and
+// flushes them on the next full tick boundary.
+
 #include "spawn_sync.hpp"
 #include "../core/config.hpp"
 #include "../core/status.hpp"

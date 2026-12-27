@@ -1,3 +1,9 @@
+// Why BMI hooks libEGL.so eglSwapBuffers dispatch (arm64-v8a):
+// Standard FPS limiters sleep BEFORE rendering a frame, stalling newly arrived touches
+// behind frame sleep. Patching the libEGL.so dispatch slot lets FramePacer pace RIGHT
+// AFTER eglSwapBuffers so touches are processed immediately when the next frame wakes.
+// Falls back safely to pre-drawScene pacing if the dispatch slot is read-only.
+
 #include "egl_hooks.hpp"
 #include "../../core/clock.hpp"
 #include "../../core/status.hpp"
