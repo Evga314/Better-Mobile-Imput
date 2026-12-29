@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Build;
 import android.os.SystemClock;
+import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import java.lang.reflect.Field;
@@ -14,11 +15,11 @@ public final class BmiTouchBridge implements View.OnTouchListener {
     public static volatile boolean dropMove = false;
     public static volatile int droppedCount = 0;
 
-    // 2. Raw Touch Sensor Probe (16384 samples = 5+ sec even at 2000 Hz polling)
+    // 2. Raw Touch Sensor Probe (65536 samples = 5+ sec even at 10000+ Hz polling)
     public static volatile boolean probeActive = false;
     public static volatile boolean probeUsesNanos = false;
 
-    private static final int MAX_SAMPLES = 16384;
+    private static final int MAX_SAMPLES = 65536;
     private static final long[] sEventNs = new long[MAX_SAMPLES];
     private static final long[] sRecvNs  = new long[MAX_SAMPLES];
     private static final int[]  sAction  = new int[MAX_SAMPLES]; // 0=DOWN, 1=UP, 2=MOVE, 102=HIST_MOVE
@@ -241,6 +242,7 @@ public final class BmiTouchBridge implements View.OnTouchListener {
                 MotionEvent ev = MotionEvent.obtain(dt, et, action, x, y, 0);
                 if (ev != null) {
                     try {
+                        ev.setSource(InputDevice.SOURCE_TOUCHSCREEN);
                         view.dispatchTouchEvent(ev);
                     } finally {
                         ev.recycle();

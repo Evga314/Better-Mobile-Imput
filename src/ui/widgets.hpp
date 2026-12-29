@@ -63,4 +63,27 @@ void showBmiToast(
     float durationSec = 2.5f
 );
 
+// Lightweight CCMenu subclass for menus placed inside geode::ScrollLayer:
+// - Ignores touches outside the visible ScrollLayer viewport.
+// - If the user drags vertically (> 7 pt) starting on any button/toggle/info icon,
+//   cleanly cancels the button press and hands the drag gesture to the parent ScrollLayer.
+class ScrollFriendlyMenu : public cocos2d::CCMenu {
+public:
+    static ScrollFriendlyMenu* create();
+
+    bool ccTouchBegan(cocos2d::CCTouch* touch, cocos2d::CCEvent* event) override;
+    void ccTouchMoved(cocos2d::CCTouch* touch, cocos2d::CCEvent* event) override;
+    void ccTouchEnded(cocos2d::CCTouch* touch, cocos2d::CCEvent* event) override;
+    void ccTouchCancelled(cocos2d::CCTouch* touch, cocos2d::CCEvent* event) override;
+
+private:
+    cocos2d::CCPoint m_touchStartWorld{0.f, 0.f};
+    bool             m_handedToScroll = false;
+    bool             m_scrollActive   = false;
+};
+
+// Prevents geode::TextInput inside a ScrollLayer from opening the keyboard when the user
+// starts a vertical scroll gesture on the field; opens focus only on a clean tap.
+void attachScrollFriendlyInputGuard(cocos2d::CCNode* parent, geode::TextInput* input, bool enabled = true);
+
 } // namespace bmi::ui

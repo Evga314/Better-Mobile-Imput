@@ -20,7 +20,13 @@
 #include <fstream>
 #include <iomanip>
 #include <sstream>
+#include <algorithm>
+#include <cctype>
+#include <cstdint>
 #include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 #ifdef __ANDROID__
 #include <sys/system_properties.h>
@@ -40,10 +46,297 @@ std::string getSysProp(const char* key) {
 
 const char* verdictStr(ProbeVerdict v) {
     switch (v) {
-        case ProbeVerdict::Green:  return "PASS (GOOD)";
+        case ProbeVerdict::Perfect: return "PERFECT";
+        case ProbeVerdict::Green:   return "PASS (GOOD)";
         case ProbeVerdict::Yellow: return "WARN (MODERATE)";
         case ProbeVerdict::Red:    return "ISSUE";
         default:                   return "N/A";
+    }
+}
+
+template <typename StrT>
+std::string geodeStrToStd(const StrT& s) {
+    if constexpr (std::is_same_v<std::decay_t<StrT>, std::string>) {
+        return s;
+    } else if constexpr (std::is_convertible_v<StrT, std::string_view>) {
+        return std::string(std::string_view(s));
+    } else if constexpr (requires { s.c_str(); }) {
+        return std::string(s.c_str());
+    } else {
+        return std::string(s);
+    }
+}
+
+std::string toLowerAscii(std::string_view sv) {
+    std::string out;
+    out.reserve(sv.size());
+    for (unsigned char c : sv) {
+        out.push_back(static_cast<char>(std::tolower(c)));
+    }
+    return out;
+}
+
+bool matchMethodToken(std::string_view low, std::string_view token) {
+    size_t pos = low.find(token);
+    while (pos != std::string_view::npos) {
+        size_t after = pos + token.size();
+        bool endOk = (after >= low.size()) ||
+                     (!std::isalnum(static_cast<unsigned char>(low[after])) && low[after] != '_');
+        if (endOk) return true;
+        pos = low.find(token, pos + 1);
+    }
+    return false;
+}
+
+const char* classifySensitiveHook(std::string_view hookName) {
+    if (hookName.empty()) return nullptr;
+    std::string low = toLowerAscii(hookName);
+
+    // Physics / TPS / Step loop (strict method-name boundaries to avoid updateCamera/updateVisibility noise)
+    if (matchMethodToken(low, "getmodifieddelta") ||
+        matchMethodToken(low, "calculatesteps") ||
+        matchMethodToken(low, "processcommands") ||
+        matchMethodToken(low, "gjbasegamelayer::update") ||
+        matchMethodToken(low, "playlayer::postupdate") ||
+        matchMethodToken(low, "playlayer::resetlevel") ||
+        matchMethodToken(low, "playlayer::update") ||
+        matchMethodToken(low, "playerobject::update")) {
+        return "Physics/TPS";
+    }
+    // Speedhack / Scheduler / Delta time
+    if (matchMethodToken(low, "ccscheduler::update") ||
+        matchMethodToken(low, "ccscheduler::settimescale") ||
+        matchMethodToken(low, "ccdirector::calculatedeltatime") ||
+        matchMethodToken(low, "updatetimewarp") ||
+        matchMethodToken(low, "applytimewarp")) {
+        return "Speedhack/Clock";
+    }
+    // Input / Touch / Button queue
+    if (matchMethodToken(low, "handlebutton") ||
+        matchMethodToken(low, "queuebutton") ||
+        matchMethodToken(low, "processqueuedbuttons") ||
+        matchMethodToken(low, "cctouchdispatcher::touches") ||
+        matchMethodToken(low, "cctouchdispatcher::touchesbegan") ||
+        matchMethodToken(low, "cctouchdispatcher::touchesended") ||
+        matchMethodToken(low, "cceglview::handletouchesbegin") ||
+        matchMethodToken(low, "cceglview::handletouchesend") ||
+        matchMethodToken(low, "cckeyboarddispatcher::dispatchkeyboardmsg")) {
+        return "Input/Touch";
+    }
+    // Render / VSync / Frame Pacing
+    if (matchMethodToken(low, "ccdirector::drawscene") ||
+        matchMethodToken(low, "ccdirector::mainloop") ||
+        matchMethodToken(low, "swapbuffers") ||
+        matchMethodToken(low, "eglswapinterval") ||
+        matchMethodToken(low, "updatefps") ||
+        matchMethodToken(low, "setanimationinterval")) {
+        return "Render/VSync";
+    }
+    // Triggers / Spawn sync
+    if (matchMethodToken(low, "updatespawntriggers") ||
+        matchMethodToken(low, "spawngroup")) {
+        return "Triggers";
+    }
+    return nullptr;
+}
+
+template <typename HookPtr>
+uintptr_t readHookAddress(const HookPtr& h) {
+    if constexpr (requires { h->getAddress(); }) {
+        return static_cast<uintptr_t>(h->getAddress());
+    } else {
+        return 0;
+    }
+}
+
+template <typename HookPtr>
+std::string readHookName(const HookPtr& h) {
+    if constexpr (requires { h->getDisplayName(); }) {
+        return geodeStrToStd(h->getDisplayName());
+    } else {
+        return "";
+    }
+}
+
+template <typename HookPtr>
+bool readHookEnabled(const HookPtr& h) {
+    if constexpr (requires { h->isEnabled(); }) {
+        return static_cast<bool>(h->isEnabled());
+    } else {
+        return true;
+    }
+}
+
+template <typename HookPtr>
+int readHookPriority(const HookPtr& h) {
+    if constexpr (requires { h->getPriority(); }) {
+        return static_cast<int>(h->getPriority());
+    } else {
+        return 0;
+    }
+}
+
+template <typename ModPtr>
+size_t readPatchCount(const ModPtr& m) {
+    if constexpr (requires { m->getPatches(); }) {
+        return m->getPatches().size();
+    } else {
+        return 0;
+    }
+}
+
+void appendInstalledModsSection(std::ostringstream& out, bool addLeadingNewline) {
+    auto* loader = geode::Loader::get();
+    auto* self   = geode::Mod::get();
+    if (!loader || !self) return;
+
+    struct BmiHookInfo {
+        std::string name;
+        int         priority = 0;
+    };
+
+    std::unordered_map<uintptr_t, BmiHookInfo>   bmiByAddr;
+    std::unordered_map<std::string, BmiHookInfo> bmiByName;
+    if constexpr (requires { self->getHooks(); }) {
+        for (auto const& h : self->getHooks()) {
+            if (!h || !readHookEnabled(h)) continue;
+            uintptr_t   addr = readHookAddress(h);
+            std::string name = readHookName(h);
+            int         prio = readHookPriority(h);
+            if (addr != 0) {
+                bmiByAddr[addr] = BmiHookInfo{name, prio};
+            }
+            if (!name.empty()) {
+                bmiByName[toLowerAscii(name)] = BmiHookInfo{name, prio};
+            }
+        }
+    }
+
+    auto mods = loader->getAllMods();
+    std::sort(mods.begin(), mods.end(), [](auto const& a, auto const& b) {
+        if (!a || !b) return a < b;
+        return geodeStrToStd(a->getID()) < geodeStrToStd(b->getID());
+    });
+
+    struct OverlapLine {
+        std::string modLabel;
+        std::string detail;
+        bool        exact = false;
+    };
+
+    std::vector<std::string> loadedLines;
+    std::vector<std::string> inactiveLines;
+    std::vector<OverlapLine> overlaps;
+
+    for (auto const& m : mods) {
+        if (!m) continue;
+        std::string id  = geodeStrToStd(m->getID());
+        std::string ver = m->getVersion().toVString();
+        bool isSelf     = (m == self);
+        bool isLoaded   = m->isLoaded();
+
+        size_t activeHooks = 0;
+        size_t totalHooks  = 0;
+        size_t patchCount  = readPatchCount(m);
+
+        if (isLoaded) {
+            if constexpr (requires { m->getHooks(); }) {
+                auto hooks = m->getHooks();
+                totalHooks = hooks.size();
+                std::unordered_set<std::string> seenForMod;
+
+                for (auto const& h : hooks) {
+                    if (!h) continue;
+                    bool en = readHookEnabled(h);
+                    if (en) activeHooks++;
+                    if (isSelf || !en) continue;
+
+                    uintptr_t   addr = readHookAddress(h);
+                    std::string name = readHookName(h);
+                    int         prio = readHookPriority(h);
+                    std::string low  = toLowerAscii(name);
+
+                    const BmiHookInfo* bmiMatch = nullptr;
+                    if (addr != 0) {
+                        auto it = bmiByAddr.find(addr);
+                        if (it != bmiByAddr.end()) bmiMatch = &it->second;
+                    }
+                    if (!bmiMatch && !low.empty()) {
+                        auto it = bmiByName.find(low);
+                        if (it != bmiByName.end()) bmiMatch = &it->second;
+                    }
+
+                    if (bmiMatch) {
+                        const char* order = (prio < bmiMatch->priority)
+                            ? "BEFORE BMI"
+                            : ((prio > bmiMatch->priority) ? "AFTER BMI" : "SAME prio");
+                        std::string dispName = !bmiMatch->name.empty() ? bmiMatch->name : name;
+                        std::string dedupKey = "E|" + dispName + "|" + std::to_string(prio);
+                        if (seenForMod.insert(dedupKey).second) {
+                            std::ostringstream d;
+                            d << "[EXACT] " << dispName
+                              << " (prio=" << prio << " vs BMI=" << bmiMatch->priority
+                              << ", " << order << ")";
+                            overlaps.push_back(OverlapLine{id + " " + ver, d.str(), true});
+                        }
+                    } else if (const char* cat = classifySensitiveHook(name)) {
+                        std::string dedupKey = "R|" + name + "|" + std::to_string(prio);
+                        if (seenForMod.insert(dedupKey).second) {
+                            std::ostringstream d;
+                            d << "[" << cat << "] " << name << " (prio=" << prio << ")";
+                            overlaps.push_back(OverlapLine{id + " " + ver, d.str(), false});
+                        }
+                    }
+                }
+            }
+
+            std::ostringstream line;
+            line << "  - " << id << " " << ver;
+            if (isSelf) line << " [self]";
+            line << " (hooks=" << activeHooks;
+            if (totalHooks != activeHooks) line << "/" << totalHooks;
+            if (patchCount > 0) line << ", patches=" << patchCount;
+            line << ")";
+            loadedLines.push_back(line.str());
+        } else {
+            inactiveLines.push_back(id + " " + ver);
+        }
+    }
+
+    if (addLeadingNewline) {
+        out << "\n";
+    }
+    out << "[Installed Mods & Hook Overlaps]\n";
+    out << "  Mods Summary : Loaded=" << loadedLines.size()
+        << " | Disabled/Unloaded=" << inactiveLines.size()
+        << " | BMI Active Hooks=" << bmiByAddr.size() << "\n";
+
+    out << "  Loaded Mods  :\n";
+    for (auto const& l : loadedLines) {
+        out << l << "\n";
+    }
+    if (!inactiveLines.empty()) {
+        out << "  Disabled/Unloaded (" << inactiveLines.size() << "): ";
+        for (size_t i = 0; i < inactiveLines.size(); ++i) {
+            if (i > 0) out << ", ";
+            out << inactiveLines[i];
+        }
+        out << "\n";
+    }
+
+    // Sort overlaps: exact overlaps first, then by mod name
+    std::stable_sort(overlaps.begin(), overlaps.end(), [](const OverlapLine& a, const OverlapLine& b) {
+        if (a.exact != b.exact) return a.exact > b.exact;
+        return a.modLabel < b.modLabel;
+    });
+
+    out << "  Hook Overlaps & Engine Interference (" << overlaps.size() << "):\n";
+    if (overlaps.empty()) {
+        out << "    None detected among other loaded Geode mods.\n";
+    } else {
+        for (auto const& ov : overlaps) {
+            out << "    - " << ov.modLabel << " -> " << ov.detail << "\n";
+        }
     }
 }
 
@@ -92,8 +385,17 @@ std::string buildFullReportText() {
         << ", SafeMode=" << (cfg.safeMode.load() ? "ON" : "OFF") << ")\n";
     out << "  Precision Fix     : " << (cfg.precisionFix.load() ? "ON" : "OFF")
         << " (Input Window=" << cfg.inputWindowMs.load() << " ms)\n";
-    out << "  Custom TPS Support: " << (cfg.customTpsSupport.load() ? "ON" : "OFF")
-        << " (Detected=" << bmi::physics::CustomTpsTracker::get().detectedTps() << " TPS)\n";
+    {
+        double manTps = cfg.customTpsValue.load();
+        double detTps = bmi::physics::CustomTpsTracker::get().detectedTps();
+        out << "  Custom TPS Support: " << (cfg.customTpsSupport.load() ? "ON" : "OFF") << " (";
+        if (manTps >= bmi::limits::kCustomTpsMinNonZero) {
+            out << "Manual=" << manTps << " TPS, Detected=" << detTps << " TPS";
+        } else {
+            out << "Auto, Detected=" << detTps << " TPS";
+        }
+        out << ")\n";
+    }
     out << "  Mid-Step Spawns   : " << (cfg.midStepSpawnSync.load() ? "ON" : "OFF") << "\n\n";
 
     out << "[Subsystems (Capability | Runtime State)]\n";
@@ -126,8 +428,13 @@ std::string buildFullReportText() {
 
     if (wave.hasResult()) {
         auto const& w = wave.lastResult();
-        out << "[Synthetic Wave Engine Test (Virtual Kernel)]\n";
-        out << "  Verdict         : " << verdictStr(w.verdict) << "\n";
+        out << "[Synthetic Wave Engine Test ("
+            << (w.deliveryMode == WaveDeliveryMode::UIThread ? "UI Thread Pipeline" : "Virtual Kernel")
+            << ")]\n";
+        out << "  Input Status    : " << verdictStr(w.inputVerdict)
+            << " (" << w.inputReason << ")\n";
+        out << "  Frames Status   : " << verdictStr(w.framesVerdict)
+            << " (" << w.framesReason << ")\n";
         out << "  Preset          : " << wavePresetName(w.preset)
             << " [hold=" << formatWaveDurationMs(w.holdMs, w.usesNanos)
             << "ms, rel=" << formatWaveDurationMs(w.releaseMs, w.usesNanos)
@@ -135,26 +442,61 @@ std::string buildFullReportText() {
         out << "  Injection Mode  : " << waveDeliveryModeName(w.deliveryMode)
             << " | Timestamp Res=" << (w.usesNanos ? "ns (API 34+)" : "1ms");
         if (w.deliveryMode == WaveDeliveryMode::SensorProfile) {
-            out << " | SimDelay=" << w.simDelayP50Ms << ".." << w.simDelayP95Ms << " ms";
+            out << " | SimDelay=" << std::setprecision(2) << w.simDelayP50Ms
+                << ".." << w.simDelayP95Ms << " ms";
         }
         out << "\n";
-        out << "  Edges Injected  : " << w.injectedEdges << " | CBF Executed: " << w.executedEvents << "\n";
-        out << "  Clamped Inputs  : " << w.clampedEvents << " (" << w.clampedPct << "%)\n";
-        out << "  Event -> Exec   : p50=" << w.evToExecP50Ms << " ms | p95=" << w.evToExecP95Ms
-            << " ms | max=" << w.evToExecMaxMs << " ms\n";
-        if (w.hasWaveCoords) {
-            out << "  Wave Symmetry   : net_dY/cycle=" << std::setprecision(4) << w.netDyPerCycle
-                << " | peakDriftY=" << std::setprecision(2) << w.peakDriftY << " units\n";
+        if (w.hasClickTiming) {
+            out << "  Click Timing Error (Click Error): p50=" << std::setprecision(2) << w.clickErrP50Ms
+                << " ms | p95=" << w.clickErrP95Ms << " ms | max=" << w.clickErrMaxMs
+                << " ms (n=" << w.trimmedClicks << " trimmed clicks)\n";
+            out << "  Hold / Release (UP / DN p95)    : UP=" << std::setprecision(2) << w.holdErrP95Ms
+                << " ms (avg " << w.holdAvgMs << ") | DN=" << w.releaseErrP95Ms
+                << " ms (avg " << w.releaseAvgMs << ") | Bias="
+                << std::showpos << w.biasMs << std::noshowpos << " ms\n";
         }
-        out << "  Framerate       : avg " << w.avgFps << " FPS (dt p95=" << w.dtP95Ms
-            << " ms, max=" << w.dtMaxMs << " ms, frames=" << w.frameCount << ")\n";
-        out << "  SimClock        : max|phaseErr|=" << w.phaseErrMaxMs << " ms | Resyncs=" << w.resyncCount << "\n";
-        out << "  Sync Deltas     : LatchMiss=" << w.latchMissDelta
-            << " Overruns=" << w.overrunDelta
-            << " Drains=" << w.drainDelta << "\n";
-        out << "  Note            : " << w.summary << "\n";
+        if (w.hasWaveGeometry) {
+            out << "  Wave Wobble (Wobble)            : " << std::setprecision(3) << w.waveWobbleBlocks << " blocks\n";
+            if (w.hasDriftBlocks) {
+                out << "  Wave Drift (Drift)              : " << std::showpos << std::setprecision(3) << w.waveDriftBlocks
+                    << std::noshowpos << " blocks (per " << w.driftRefClicks << " clicks)\n";
+            } else if (!w.isSymmetricPreset) {
+                out << "  Wave Drift (Drift)              : N/A (asymmetric hold/release)\n";
+            }
+        }
+        if (w.speedOrTwChanged || w.sizeChanged || w.touchedBoundary || w.notWaveMode) {
+            out << "  Track Flags                     :"
+                << (w.speedOrTwChanged ? " [Speed/Timewarp changed]" : "")
+                << (w.sizeChanged      ? " [Wave size changed]"      : "")
+                << (w.touchedBoundary  ? " [Floor/Ceiling touched]"  : "")
+                << (w.notWaveMode      ? " [Not wave mode]"          : "") << "\n";
+        }
+        out << "  Framerate (FPS)                 : avg " << std::setprecision(2) << w.avgFps
+            << " | min(0.25s) " << std::setprecision(1) << w.minFps
+            << " | 1% low " << w.low1Fps;
+        if (w.targetFpsRef > 0) {
+            out << " (target " << w.targetFpsRef << ", " << std::setprecision(1) << w.fpsRatioPct << "%)";
+        }
+        out << "\n";
+        out << "  Frame Time (dt)                 : p95=" << std::setprecision(2) << w.dtP95Ms
+            << " ms | max=" << w.dtMaxMs << " ms (frames=" << w.frameCount << ")\n";
+        out << "  Sync Deltas (VSync / Overruns)  : LatchMiss=" << w.latchMissDelta
+            << " (" << std::setprecision(2) << w.latchMissPct << "%)"
+            << " | Overruns=" << w.overrunDelta
+            << " (" << std::setprecision(2) << w.overrunPct << "%)"
+            << " | Drains=" << w.drainDelta << "\n";
+        out << "  Edges / Clamped (SimClock)      : inj=" << w.injectedEdges
+            << " | exec=" << w.executedEvents
+            << " | clamped=" << w.clampedEvents << " (" << std::setprecision(2) << w.clampedPct << "%)"
+            << " | resyncs=" << w.resyncCount
+            << " | max|phaseErr|=" << std::setprecision(3) << w.phaseErrMaxMs << " ms\n";
+        if (w.cbfWasActive) {
+            out << "  Queue Wait (Event -> Exec)      : p50=" << std::setprecision(2) << w.evToExecP50Ms
+                << " ms | p95=" << w.evToExecP95Ms << " ms | max=" << w.evToExecMaxMs << " ms\n";
+        }
     }
 
+    appendInstalledModsSection(out, wave.hasResult());
     return out.str();
 }
 

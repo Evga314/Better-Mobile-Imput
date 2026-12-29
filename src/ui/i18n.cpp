@@ -81,8 +81,8 @@ constexpr std::array<Entry, static_cast<size_t>(StrKey::Count)> kStrings = {{
     {"12.5 / 12.5 (240)", "12.5 / 12.5 (240)"},
     {"7.3 / 7.3 ms", "7.3 / 7.3 мс"},
     {"Custom", "Свой"},
-    {"Delivery: Ideal (0 ms)", "Доставка: Идеал (0 мс)"},
-    {"Delivery: Sensor Profile", "Доставка: Профиль сенсора"},
+    {"Ideal (0 ms)", "Идеал (0 мс)"},
+    {"Sensor Profile", "Профиль сенс."},
     {"Hold (ms)", "Удерж. (мс)"},
     {"Rel. (ms)", "Пауза (мс)"},
     {"Cycles", "Циклы"},
@@ -239,24 +239,24 @@ constexpr std::array<Entry, static_cast<size_t>(StrKey::Count)> kStrings = {{
         "Технически: привязывает AndroidSimClock к CLOCK_MONOTONIC и PlayLayer::m_extraDelta. На Android 14+ (API 34+, MotionEvent.getEventTimeNanos) использует наносекундные метки ядра, на Android 6-13 (API 23-33) - шаг 1 мс."
     },
     {
-        "Buffer time window before physics step evaluation so touches arriving from Android are not cut off at the tick boundary (0.0 - 20.0 ms, default 1.5 ms).\n\n"
-        "Balance: setting this too low causes input spread/jitter because late touches get clamped to step edges (clamped > 0%). Setting it too high adds slight input-to-render delay.\n\n"
-        "Advice: run the 5s Touch Sensor Probe in the Tests tab and tap Apply Window for your device.\n\n"
+        "Buffer time window before physics step evaluation so touches arriving from Android are not cut off at the tick boundary (0.0 - 20.0 ms, default 0.0 ms).\n\n"
+        "Fast devices (240 TPS): on flagships and modern phones with unbuffered touch, SimClock's built-in half-step margin (~2.08 ms) is usually enough even at 0.0 ms for the lowest possible latency.\n\n"
+        "When to raise it: on devices with touch batching or slower delivery, when playing at high TPS (1000+ TPS where the half-step margin shrinks), or if the Wave Test shows noticeable clamping (> 0.5%). Run the 5s Sensor Probe and tap Apply Window for your device.\n\n"
         "Technical: shifts AndroidSimClock targetEnd back by inputWindowMs to absorb Kernel -> UI -> GLThread delivery latency. Requires Android Precision Fix.",
 
-        "Буферное окно времени перед расчетом физического шага, чтобы касания из системы успевали прийти без обрезания по границе тика (0.0 - 20.0 мс, по умолчанию 1.5 мс).\n\n"
-        "Баланс: при слишком низком значении появляется разброс ввода - часть касаний обрезается о границу тика (clamped > 0%). При слишком высоком чуть растет общая задержка отклика.\n\n"
-        "Совет: пройдите 5-секундный тест сенсора во вкладке Тесты и нажмите Применить окно.\n\n"
+        "Буферное окно времени перед расчетом физического шага, чтобы касания из системы успевали прийти без обрезания по границе тика (0.0 - 20.0 мс, по умолчанию 0.0 мс).\n\n"
+        "Мощные устройства (240 TPS): на флагманах и быстрых смартфонах с небуферизованным тачем встроенного запаса полтика (~2.08 мс) обычно хватает уже при 0.0 мс - так вы получаете минимальную задержку отклика.\n\n"
+        "Когда стоит увеличить: на устройствах с батчингом или медленной доставкой касаний, при игре на высоком TPS (1000+ TPS, где запас полтика сжимается) или если тест волны показывает Clamped > 0.5%. Пройдите 5-секундный тест сенсора и нажмите Применить окно.\n\n"
         "Технически: смещает границу AndroidSimClock targetEnd назад на inputWindowMs, компенсируя время доставки Kernel -> UI -> GLThread. Требует Android Precision Fix."
     },
     {
-        "Automatically detects non-240 TPS set by external mods so CBF step calculations stay synchronized instead of drifting or stuttering.\n\n"
+        "NOT a built-in TPS bypass. This option does not change game TPS - it only ensures CBF calculates sub-tick clicks accurately when an external mod alters TPS.\n\n"
         "Warning: altering game TPS is considered cheating on leaderboards and Demonlist. Keep OFF for standard 240 TPS play.\n\n"
-        "Technical: CustomTpsTracker measures actual processCommands ticks per modifiedDelta (30-2400 TPS, locks after 3 matching frames) and resets cleanly to 240 TPS on pause or disable.",
+        "Technical: CustomTpsTracker measures actual processCommands ticks per modifiedDelta (30-10000 TPS, 0.01 precision, locks in 2 frames) or uses your manual TPS value from frame 0, re-anchoring SimClock automatically.",
 
-        "Автоматически определяет нестандартный TPS от сторонних модов, чтобы расчеты шагов CBF оставались синхронными и волну не дергало.\n\n"
+        "Это НЕ встроенный TPS-байпас. Опция сама не меняет TPS игры - она лишь позволяет CBF точно рассчитывать клики, если TPS изменен сторонним модом.\n\n"
         "Внимание: изменение TPS игры считается читом в рейтингах и списках (Demonlist). Для обычной игры на ванильных 240 TPS оставьте опцию выключенной.\n\n"
-        "Технически: CustomTpsTracker вычисляет реальное число тиков processCommands на modifiedDelta (30-2400 TPS, захват за 3 кадра) и сбрасывается к 240 TPS при паузе или отключении."
+        "Технически: CustomTpsTracker измеряет реальное число тиков processCommands на modifiedDelta (30-10000 TPS, точность 0.01, захват за 2 кадра) либо использует заданный вами вручную TPS с 1-го кадра, автоматически перепривязывая SimClock."
     },
     {
         "Fixes specific CBF physics and trigger bugs related to delayed Spawn triggers (such as desynced setups or broken trigger order in complex levels).\n\n"
@@ -308,26 +308,38 @@ constexpr std::array<Entry, static_cast<size_t>(StrKey::Count)> kStrings = {{
     {
         "Measures your real touchscreen polling rate (Hz), batching ratio, and Kernel -> UI touch delivery latency over 5 seconds.\n\n"
         "How to read: Batch Ratio near 1.00x means touches arrive 1:1 immediately; values above 1.35x mean Android is grouping touches per frame. Tap Apply Window afterward to set a safe Input Window with headroom for UI -> GLThread delivery.\n\n"
-        "Technical: samples MotionEvent timestamps inside BmiTouchBridge (16384-sample buffer). Uses getEventTimeNanos() on Android 14+ (API 34+) and millisecond getEventTime() on Android 8-13 (API 26-33). Requires Android 8.0+ (API 26+).",
+        "Technical: samples MotionEvent timestamps inside BmiTouchBridge (65536-sample buffer). Uses getEventTimeNanos() on Android 14+ (API 34+) and millisecond getEventTime() on Android 8-13 (API 26-33). Requires Android 8.0+ (API 26+).",
 
         "Измеряет реальную частоту опроса вашего сенсора (Гц), коэффициент группировки (Batch Ratio) и задержку доставки касания за 5 секунд.\n\n"
         "Как читать результат: Batch Ratio около 1.00x означает мгновенную доставку 1:1; выше 1.35x - система копит касания пачками до кадра. После теста нажмите Применить окно, чтобы выставить безопасное Окно ввода с запасом на переброс UI -> GLThread.\n\n"
-        "Технически: записывает до 16384 сэмплов в BmiTouchBridge. Использует MotionEvent.getEventTimeNanos() на Android 14+ (API 34+) и миллисекундный getEventTime() на Android 8-13 (API 26-33). Требует Android 8.0+ (API 26+)."
+        "Технически: записывает до 65536 сэмплов в BmiTouchBridge. Использует MotionEvent.getEventTimeNanos() на Android 14+ (API 34+) и миллисекундный getEventTime() на Android 8-13 (API 26-33). Требует Android 8.0+ (API 26+)."
     },
     {
-        "Runs an automated virtual-click wave test inside an open wave corridor level (do not touch the screen while the test is active). You can use the main test level (ID: 154686609) or the test list (ID: 2822551) below - the list contains additional tests for different scenarios.\n\n"
-        "Delivery modes (key difference):\n"
-        "- Ideal (0 ms): delivers clicks with zero delay. Tests pure engine, SimClock, and FramePacer math without your phone's touch latency.\n"
-        "- Sensor Profile: simulates real touch delivery on your device using the latency measured by your 5s Sensor Probe. This is the more realistic test - it shows how your setup behaves in real play and verifies whether your Input Window prevents clamped clicks (goal: 0% clamped).\n\n"
-        "Presets: 37.3/37.3 ms (classic non-multiple wave); 12.5/12.5 (exact 3/3 ticks at 240 TPS - stays flat even with Click on Steps); 7.3/7.3 ms (fast sub-tick stress test); Custom (any values).\n\n"
-        "Technical: injects analytical CLOCK_MONOTONIC timestamps directly via PlayLayer::queueButton on GLThread (1 ns precision on Android 14+ / API 34+; quantized to 1 ms on Android 6-13 / API 23-33 to match OS behavior).",
+        "Runs an automated virtual-click wave test inside an open wave corridor (do not touch the screen during the test). Use the main test level (ID: 154686609) or the test list (ID: 2822551) below.\n\n"
+        "How to read results:\n"
+        "- Input & Frames are evaluated separately: heavy-level FPS drops only affect Frames, not Input.\n"
+        "- Click Error (ms) & UP/DN p95: actual click timing error in physics (trimmed of first/last edge). Good: <= 0.35 ms, Bias <= 0.25 ms. With Click on Steps (240 TPS) on non-multiple presets (like 37.3 ms), ~2-4 ms jitter is expected.\n"
+        "- Wave Wobble & Drift (blocks): Wobble is peak scatter around the flight line (Good: <= 0.10 bl). Drift is vertical drift per up to 200 clicks (Good: <= 0.15 bl; hidden when Hold != Release).\n"
+        "- Clamped & Resyncs: GOOD allows up to 0.5% minor clamps (max err <= 0.35 ms, 0 resyncs), which is completely unnoticeable in real gameplay. Raise Input Window if Clamped > 0.5%.\n"
+        "- Frames (FPS avg / min) & VSync Miss: GOOD is avg >= 97% of target/Hz, Overruns <= 1%, VSync Miss <= 1%.\n"
+        "- Statuses: GOOD is the practical target for everyday play. PERFECT is a strict stress-test badge requiring 0 clamped, 0 resyncs, 0 VSync misses, 0 overruns, and >= 99% target FPS.\n\n"
+        "Delivery modes:\n"
+        "- UI Pipeline (Recommended): the most objective test of real click stability. Injects real Android MotionEvents from a background thread through the UI Thread, BmiTouchBridge, and Cocos2dxGLSurfaceView into GLThread. Note: Android MotionEvent.obtain() uses whole-millisecond (1 ms) timestamps, so hold/release durations are rounded to whole ms in this mode.\n"
+        "- Ideal (0 ms): direct Virtual Kernel injection (1 ns precision on Android 14+) for pure SimClock & physics math.\n"
+        "- Sensor Profile: Virtual Kernel injection (1 ns on Android 14+) with simulated [p50..p95] delay from your 5s Sensor Probe to test Input Window.",
 
-        "Проводит автоматический тест виртуальных нажатий в открытом коридоре волны (не касайтесь экрана во время теста). Вы можете использовать основной тестовый уровень (ID: 154686609) или лист с тестами ниже (ID: 2822551) - в этом листе собраны дополнительные тесты для разных ситуаций.\n\n"
-        "Разница между режимами доставки:\n"
-        "- Идеал (0 мс): подает клики с нулевой задержкой. Проверяет чистую математику движка, SimClock и темпа кадров без влияния задержки вашего телефона.\n"
-        "- Профиль сенсора: имитирует реальный ввод именно на вашем устройстве по замерам 5-секундного теста сенсора. Это более достоверный режим: он показывает реальную картину в игре и проверяет, хватает ли вашего Окна ввода (цель - 0% clamped и ровная волна).\n\n"
-        "Пресеты: 37.3/37.3 мс - крупная неудобная волна; 12.5/12.5 - ровно 3/3 тика на 240 TPS (ровная волна даже с Click on Steps); 7.3/7.3 мс - быстрый стресс-тест; Свой - любые значения.\n\n"
-        "Технически: подает аналитическую сетку меток CLOCK_MONOTONIC через PlayLayer::queueButton на GLThread (точность до 1 нс на Android 14+ / API 34+; шаг 1 мс на Android 6-13 / API 23-33 под поведение ОС)."
+        "Проводит автоматический тест виртуальных нажатий в открытом коридоре волны (не касайтесь экрана во время теста). Вы можете использовать основной тестовый уровень (ID: 154686609) или лист с тестами ниже (ID: 2822551).\n\n"
+        "Как читать результаты и настраивать мод:\n"
+        "- Ввод и Кадры оцениваются отдельно: просадка FPS на тяжелом уровне влияет только на статус Кадров, а не Ввода.\n"
+        "- Ошибка клика (мс) и UP/DN p95: реальная погрешность длительности кликов в физике (без крайних кликов). Норма: <= 0.35 мс, перекос (Bias) <= 0.25 мс. При включенном Click on Steps (240 TPS) на некратных пресетах (37.3 мс) разброс 2-4 мс является ожидаемым.\n"
+        "- Болтанка и Увод (блоки): Болтанка - разброс пиков вокруг линии полета (норма <= 0.10 бл.). Увод - смещение за 200 кликов (норма <= 0.15 бл.; скрыт, если удержание != отпусканию).\n"
+        "- Обрезано (Clamped) и Ресинки: для статуса ОТЛИЧНО допускается до 0.5% микрообрезаний (max <= 0.35 мс, 0 ресинков) - в реальной игре это незаметно. Если Clamped > 0.5%, увеличьте Окно ввода во вкладке CBF.\n"
+        "- Кадры (FPS средн. / мин.) и Промахи VSync: норма (ОТЛИЧНО) - средн. FPS >= 97% от цели/Гц, превышения (Overruns) <= 1%, промахи VSync <= 1%.\n"
+        "- Статусы: ОТЛИЧНО - полноценная норма для обычной игры. ИДЕАЛЬНО - строгий значок для проверки пределов устройства: строго 0 обрезаний, 0 ресинков, 0 промахов VSync, 0 превышений кадра и FPS >= 99% цели.\n\n"
+        "Режимы доставки:\n"
+        "- UI-поток (Рекомендуется): самый объективный тест реальной стабильности кликов. Подает настоящие Android MotionEvent из фонового потока через UI-поток, BmiTouchBridge и Cocos2dxGLSurfaceView в GLThread. Важно: API Android MotionEvent.obtain() работает только с целыми миллисекундами (1 мс), поэтому длительность удержания и паузы в этом режиме округляется до целых мс.\n"
+        "- Идеал (0 мс): прямая инъекция Virtual Kernel (точность 1 нс на Android 14+) для проверки чистой математики SimClock и физики.\n"
+        "- Профиль сенсора: Virtual Kernel (1 нс на Android 14+) с имитацией задержки [p50..p95] из вашего 5-секундного теста для подбора Окна ввода."
     },
     {
         "Builds a full diagnostic report with device info, active settings, two-layer status of all 9 subsystems, live FramePacer metrics, and latest Sensor Probe / Wave Test results.\n\n"
@@ -337,7 +349,18 @@ constexpr std::array<Entry, static_cast<size_t>(StrKey::Count)> kStrings = {{
         "Формирует полный диагностический отчет: модель устройства, настройки, двухслойный статус всех 9 подсистем, метрики FramePacer и последние результаты тестов сенсора и волны.\n\n"
         "Экспорт: Копировать отчет - в буфер обмена; Сохранить .txt - выбор папки через системное окно Android; Поделиться - стандартное меню Android для отправки в любой мессенджер или заметки.\n\n"
         "Технически: Сохранить .txt использует Geode file::pick (Android SAF); Поделиться - Intent.ACTION_SEND (text/plain, API 23-36, без разрешений). Итоги завершенных тестов пишутся в лог Geode автоматически, даже если Подробные логи телеметрии выключены."
-    }
+    },
+    {"Custom TPS Value (0 = Auto)", "Значение TPS (0 = Авто)"},
+    {"0 / 30 - 10000", "0 / 30 - 10000"},
+    {
+        "Not a built-in TPS bypass. Set 0 for automatic TPS detection, or enter an exact TPS value (30 - 10000, 0.01 precision) to lock immediately from frame 0 without warmup.\n\n"
+        "If the manual value does not match the actual game TPS, BMI will notify you on pause or level exit.",
+        "Это не встроенный TPS-байпас. Укажите 0 для автоопределения TPS или введите точное значение (30 - 10000, точность 0.01) для мгновенной фиксации с первого кадра.\n\n"
+        "Если заданное вами вручную значение не совпадет с реальным TPS игры, BMI предупредит вас на паузе или при выходе из уровня."
+    },
+    {"BMI: Manual TPS (%.2f) != actual (%.2f). Check Auto mode", "BMI: ручной TPS (%.2f) != реальному (%.2f). Проверьте режим Авто"},
+    {"BMI: Physics clock resynced %d times (check TPS / speedhack)", "BMI: рассинхрон часов физики (%d раз) - проверьте TPS / спидхак"},
+    {"UI Pipeline (Rec)", "UI-поток (Рек.)"}
 }};
 
 } // namespace

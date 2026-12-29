@@ -136,6 +136,12 @@ enum class StrKey : uint16_t {
     HelpSecWave,
     HelpSecDiag,
 
+    LblCustomTpsVal,
+    RangeCustomTpsVal,
+    HelpCustomTpsVal,
+    NotifTpsMismatchFmt,
+    NotifSimResyncFmt,
+    ModeDeliveryUi,
     Count
 };
 

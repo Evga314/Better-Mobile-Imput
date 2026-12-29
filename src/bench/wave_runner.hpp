@@ -2,22 +2,27 @@
 #include "sensor_probe.hpp"
 #include "../sync/frame_pacer.hpp"
 #include <Geode/binding/PlayLayer.hpp>
+#include <atomic>
+#include <condition_variable>
 #include <cstdint>
+#include <mutex>
+#include <thread>
 #include <string>
 #include <vector>
 
 namespace bmi::bench {
 
 enum class WavePreset : uint8_t {
-    Standard = 0, // 37.3 ms / 37.3 ms, 60 cycles
-    CoS240,       // 12.5 ms / 12.5 ms, 100 cycles (exact 3/240s ticks for Click-on-Steps)
-    Fast,         //  7.3 ms /  7.3 ms, 120 cycles (fast non-multiple stress test)
+    Standard = 0, // 37.3 ms / 37.3 ms, 67 cycles
+    CoS240,       // 12.5 ms / 12.5 ms, 200 cycles (exact 3/240s ticks for Click-on-Steps)
+    Fast,         //  7.3 ms /  7.3 ms, 342 cycles (fast non-multiple stress test)
     Custom        // User-defined Hold / Release / Cycles (1 ns step on API 34+, 1 ms on API < 34)
 };
 
 enum class WaveDeliveryMode : uint8_t {
     Ideal = 0,     // 0 ms delivery delay (pure engine / SimClock precision benchmark)
-    SensorProfile  // Simulates device Kernel -> Game delay from SensorProbe (stresses Input Window)
+    SensorProfile, // Simulates device Kernel -> Game delay from SensorProbe (stresses Input Window)
+    UIThread       // Real Android UI Thread -> BmiTouchBridge -> GLSurfaceView -> GLThread pipeline (1 ms API)
 };
 
 enum class WaveRunState : uint8_t {
@@ -49,14 +54,39 @@ struct WaveTestResult {
     double           evToExecMaxMs  = 0.0;
     double           rxToExecP95Ms  = 0.0;
 
-    // Wave trajectory symmetry from PlayerObject::m_position (when >= 4 complete cycles)
-    bool             hasWaveCoords  = false;
-    double           netDyPerCycle  = 0.0;
-    double           peakDriftY     = 0.0;
+    // Stage 1: Exact input timing & wave geometry from HardStreak::addPoint (all modes)
+    bool             hasClickTiming     = false;
+    int              trimmedClicks      = 0;
+    int              holdLegsCount      = 0;
+    int              releaseLegsCount   = 0;
+    double           clickErrP50Ms      = 0.0;
+    double           clickErrP95Ms      = 0.0;
+    double           clickErrMaxMs      = 0.0;
+    double           holdAvgMs          = 0.0;
+    double           holdErrP95Ms       = 0.0;
+    double           releaseAvgMs       = 0.0;
+    double           releaseErrP95Ms    = 0.0;
+    double           biasMs             = 0.0; // (holdAvg - holdMs) - (relAvg - relMs)
+
+    bool             hasWaveGeometry    = false;
+    double           waveWobbleBlocks   = 0.0; // peak-to-peak scatter around trend line (1 block = 30 u)
+    bool             isSymmetricPreset  = true; // exact holdNs == relNs
+    bool             hasDriftBlocks     = false; // true only when hasWaveGeometry && isSymmetricPreset
+    double           waveDriftBlocks    = 0.0; // signed drift over driftRefClicks (blocks)
+    int              driftRefClicks     = 0;   // min(200, trimmedClicks)
+
+    // Track integrity flags
+    bool             speedOrTwChanged   = false;
+    bool             sizeChanged        = false;
+    bool             touchedBoundary    = false;
+    bool             notWaveMode        = false;
+    bool             clickOnStepsActive = false;
 
     // Frame & SimClock stability
     int              frameCount     = 0;
     double           avgFps         = 0.0;
+    double           minFps         = 0.0; // lowest sustained FPS over a 0.25s window
+    double           low1Fps        = 0.0; // 1% low FPS (average of slowest 1% frames)
     double           dtP95Ms        = 0.0;
     double           dtMaxMs        = 0.0;
     double           phaseErrMaxMs  = 0.0;
@@ -71,10 +101,21 @@ struct WaveTestResult {
     double           l2pMs          = 0.0;
     double           waitMs         = 0.0;
 
+    // Stage 2: Frame pacing ratios & independent dual-axis verdicts
+    int              targetFpsRef   = 0;     // target FPS cap or display Hz reference
+    double           fpsRatioPct    = 0.0;   // 100 * avgFps / targetFpsRef
+    double           overrunPct     = 0.0;   // 100 * overrunDelta / frameCount
+    double           latchMissPct   = 0.0;   // 100 * latchMissDelta / frameCount
+
     bool             abortedByDeath = false;
     bool             abortedByPause = false;
-    bool             cbfWasActive   = false;
-    ProbeVerdict     verdict        = ProbeVerdict::None;
+    bool             cbfModEnabled  = false; // cfg.cbfEnabled
+    bool             cbfWasActive   = false; // cfg.cbfEnabled && cfg.precisionFix
+    ProbeVerdict     inputVerdict   = ProbeVerdict::None;
+    std::string      inputReason;
+    ProbeVerdict     framesVerdict  = ProbeVerdict::None;
+    std::string      framesReason;
+    ProbeVerdict     verdict        = ProbeVerdict::None; // worst of (inputVerdict, framesVerdict)
     std::string      summary;
 };
 
@@ -106,13 +147,17 @@ public:
     // Called on GLThread from cbf_adapter::onFrameStart right before GJBaseGameLayer::update
     void             onFrameStart(PlayLayer* pl, int64_t frameNowNs);
 
+    // Fast path for HardStreak::addPoint hook (zero overhead when idle)
+    bool             isCapturingTrail() const { return m_capturingTrail.load(std::memory_order_relaxed); }
+    void             onTrailPoint(float x, float y);
+
     WaveRunState     state() const { return m_state; }
     bool             isBusy() const {
         return m_state == WaveRunState::Armed ||
                m_state == WaveRunState::Warmup ||
                m_state == WaveRunState::Running;
     }
-    int              injectedSoFar() const { return m_injectedEdges; }
+    int              injectedSoFar() const { return m_injectedEdges.load(std::memory_order_relaxed); }
     int              plannedEdges() const { return m_cycles * 2; }
 
     const WaveTestResult& lastResult() const { return m_lastResult; }
@@ -127,10 +172,24 @@ private:
         bool    push      = false;
     };
 
+    struct TrailPoint {
+        float x            = 0.f;
+        float y            = 0.f;
+        int   injectedEdges = 0;
+    };
+
+    struct FramePosSample {
+        int64_t tNs = 0;
+        float   x   = 0.f;
+    };
+
     void ensurePrefsLoaded();
-    void beginInjection(int64_t frameNowNs);
+    void beginInjection(PlayLayer* pl, int64_t frameNowNs);
     void emitButton(PlayLayer* pl, bool push, int64_t eventNs);
     void finalize(PlayLayer* pl, bool abortedByDeath, bool abortedByPause, int64_t frameNowNs);
+    void startUiWorker();
+    void stopUiWorker();
+    void uiWorkerLoop();
 
     bool             m_prefsLoaded   = false;
     WavePreset       m_selPreset     = WavePreset::Standard;
@@ -152,10 +211,29 @@ private:
     int64_t          m_warmupEndNs   = 0;
     int64_t          m_finishWaitNs  = 0;
     size_t           m_nextEdgeIdx   = 0;
-    int              m_injectedEdges = 0;
+    std::atomic<int> m_injectedEdges{0};
     bool             m_isHeld        = false;
 
+    std::atomic<bool>           m_capturingTrail{false};
+    int64_t                     m_prevFrameNs     = 0;
+    float                       m_startSpeed      = 0.f;
+    float                       m_startSize       = 0.f;
+    float                       m_startTimewarp   = 1.f;
+    bool                        m_hasStartState   = false;
+    bool                        m_speedOrTwChanged = false;
+    bool                        m_sizeChanged     = false;
+    bool                        m_notWaveMode     = false;
+
+    std::vector<TrailPoint>     m_trailPoints;
+    std::vector<FramePosSample> m_frameSamples;
+    std::vector<double>         m_frameDts;
+
     std::vector<ScheduledEdge> m_schedule;
+    std::thread                m_uiWorker;
+    std::mutex                 m_uiWorkerMutex;
+    std::condition_variable    m_uiWorkerCv;
+    std::atomic<bool>          m_uiWorkerStop{false};
+    std::atomic<bool>          m_uiWorkerDone{false};
     bmi::sync::SyncSnapshot    m_startSync{};
     WaveTestResult             m_lastResult{};
 };

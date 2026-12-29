@@ -110,7 +110,7 @@ bool HelpPopup::initWithContent(
         bool hasHeading = (pi > 0) && parseHeading(paragraphs[pi], heading, body);
 
         if (!hasHeading) {
-            auto* lbl = makeWrappedBodyLabel(paragraphs[pi], 0.66f, contentW - 8.f, {240, 244, 252});
+            auto* lbl = makeWrappedBodyLabel(paragraphs[pi], 0.70f, contentW - 8.f, {240, 244, 252});
             lbl->setAnchorPoint({0.f, 1.f});
             blocks.push_back(lbl);
             totalH += lbl->getScaledContentSize().height + 10.f;
@@ -134,10 +134,10 @@ bool HelpPopup::initWithContent(
         float cardW = contentW - 4.f;
         float textW = cardW - 14.f;
 
-        auto* hdrLbl = makeWrappedBodyLabel(heading, 0.66f, textW, hdrColor);
+        auto* hdrLbl = makeWrappedBodyLabel(heading, 0.72f, textW, hdrColor);
         hdrLbl->setAnchorPoint({0.f, 1.f});
 
-        auto* bodyLbl = makeWrappedBodyLabel(body, isTech ? 0.58f : 0.62f, textW, bodyColor);
+        auto* bodyLbl = makeWrappedBodyLabel(body, isTech ? 0.64f : 0.68f, textW, bodyColor);
         bodyLbl->setAnchorPoint({0.f, 1.f});
 
         float cardH = 12.f + hdrLbl->getScaledContentSize().height + 3.f
@@ -164,7 +164,7 @@ bool HelpPopup::initWithContent(
     }
 
     if (!m_copyableLevelId.empty() || !m_copyableListId.empty()) {
-        auto* hintLbl = makeWrappedBodyLabel(tr(StrKey::LblTestLevelCard), 0.56f, contentW - 20.f, {255, 225, 115}, kCCTextAlignmentCenter);
+        auto* hintLbl = makeWrappedBodyLabel(tr(StrKey::LblTestLevelCard), 0.62f, contentW - 20.f, {255, 225, 115}, kCCTextAlignmentCenter);
         hintLbl->setAnchorPoint({0.5f, 1.f});
 
         float cardW = contentW - 4.f;
@@ -334,7 +334,7 @@ bool SystemStatusPopup::initStatus() {
     std::string devStr = dev.manufacturer + " " + dev.model +
                          " | Android " + dev.androidRelease +
                          " (API " + std::to_string(dev.apiLevel) + ") | " + dev.socPlatform;
-    auto* devLbl = makeWrappedBodyLabel(devStr, 0.56f, w - 34.f, {195, 220, 255}, kCCTextAlignmentCenter);
+    auto* devLbl = makeWrappedBodyLabel(devStr, 0.62f, w - 34.f, {195, 220, 255}, kCCTextAlignmentCenter);
     devLbl->setPosition({w * 0.5f, h - 42.f});
     m_mainLayer->addChild(devLbl, 5);
 
@@ -364,12 +364,12 @@ bool SystemStatusPopup::initStatus() {
 
         std::string capTxt = std::string(tr(StrKey::LblCapability)) + " " + trCapability(st.capability);
         if (!st.capDetail.empty()) capTxt += " - " + st.capDetail;
-        auto* capLbl = makeWrappedBodyLabel(capTxt, 0.56f, cardW - 22.f, statusDotColor(st));
+        auto* capLbl = makeWrappedBodyLabel(capTxt, 0.62f, cardW - 22.f, statusDotColor(st));
         capLbl->setAnchorPoint({0.f, 1.f});
 
         std::string rtTxt = std::string(tr(StrKey::LblRuntimeState)) + " " + trRuntimeState(st.runtime);
         if (!st.runtimeDetail.empty()) rtTxt += " - " + st.runtimeDetail;
-        auto* rtLbl = makeWrappedBodyLabel(rtTxt, 0.56f, cardW - 22.f, {205, 215, 232});
+        auto* rtLbl = makeWrappedBodyLabel(rtTxt, 0.62f, cardW - 22.f, {205, 215, 232});
         rtLbl->setAnchorPoint({0.f, 1.f});
 
         float cardH = 14.f + nameLbl->getScaledContentSize().height + 3.f

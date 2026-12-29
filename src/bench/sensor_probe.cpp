@@ -49,7 +49,7 @@ void SensorProbe::ensureSavedLoaded() {
         mod->getSavedValue<double>("probe-rec-window-ms", bmi::limits::kInputWindowDefaultMs)
     );
     int v = static_cast<int>(mod->getSavedValue<int64_t>("probe-verdict", 0));
-    if (v < 0 || v > 3) v = 0;
+    if (v < 0 || v > 4) v = 0;
     r.verdict = static_cast<ProbeVerdict>(v);
     r.summary = mod->getSavedValue<std::string>("probe-summary", "");
     m_lastResult = std::move(r);
@@ -191,21 +191,32 @@ void SensorProbe::finishAndAnalyze() {
         res.verdict = ProbeVerdict::Red;
         res.summary = "Too few touch samples collected. Move your finger continuously across the touch area during the 5s test.";
     } else {
-        // Account for both Kernel->UI latency and the UI->GLThread queueEvent hop + tail spikes
-        double rawRec = res.usesNanos
-            ? std::max(res.deliveryP95Ms + 1.15, res.deliveryMaxMs * 0.70 + 0.30)
-            : std::max(res.deliveryP95Ms + 1.50, res.deliveryMaxMs * 0.75 + 0.50);
-        double minRec  = res.usesNanos ? bmi::limits::kProbeRecWindowMinMs : 1.6;
-        double rounded = std::ceil(rawRec * 10.0) / 10.0;
-        res.recommendedWindowMs = std::clamp(
-            rounded,
-            minRec,
-            bmi::limits::kProbeRecWindowMaxMs
-        );
+        // SimClock at 240 TPS already provides ~2.08 ms of built-in half-step headroom.
+        // Fast unbuffered devices (API 34+) need 0.0 ms extra window; only recommend a buffer
+        // when delivery latency or VSync touch batching eats into that built-in margin.
+        const bool fastUnbuffered = res.usesNanos &&
+                                    (res.deliveryP95Ms <= 1.0) &&
+                                    (res.batchRatio <= 1.25) &&
+                                    (res.deliveryMaxMs <= 2.5);
+        if (fastUnbuffered) {
+            res.recommendedWindowMs = 0.0;
+        } else {
+            double rawRec = res.usesNanos
+                ? std::max(res.deliveryP95Ms - 0.85, res.deliveryMaxMs * 0.60 - 0.90)
+                : std::max(res.deliveryP95Ms - 0.40, res.deliveryMaxMs * 0.65 - 0.50);
+            double rounded = (rawRec <= 0.05) ? 0.0 : (std::ceil(rawRec * 10.0) / 10.0);
+            res.recommendedWindowMs = std::clamp(
+                rounded,
+                bmi::limits::kProbeRecWindowMinMs,
+                bmi::limits::kProbeRecWindowMaxMs
+            );
+        }
 
         if (res.deliveryP95Ms <= 1.8 && res.batchRatio <= 1.25) {
             res.verdict = ProbeVerdict::Green;
-            res.summary = "Excellent: low-latency unbuffered 1:1 touch delivery.";
+            res.summary = fastUnbuffered
+                ? "Excellent: low-latency unbuffered 1:1 delivery (0.0 ms window is enough at 240 TPS)."
+                : "Excellent: low-latency unbuffered 1:1 touch delivery.";
         } else if (res.deliveryP95Ms <= 4.0) {
             res.verdict = ProbeVerdict::Yellow;
             res.summary = (res.batchRatio > 1.35)

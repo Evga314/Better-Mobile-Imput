@@ -51,7 +51,8 @@ bool parseDoubleStrict(const std::string& s, double& out) {
 
 ccColor3B verdictColor(bmi::bench::ProbeVerdict v) {
     switch (v) {
-        case bmi::bench::ProbeVerdict::Green:  return {90, 235, 115};
+        case bmi::bench::ProbeVerdict::Perfect: return {70, 240, 235};
+        case bmi::bench::ProbeVerdict::Green:   return {90, 235, 115};
         case bmi::bench::ProbeVerdict::Yellow: return {250, 200, 70};
         case bmi::bench::ProbeVerdict::Red:    return {240, 85, 85};
         default:                               return {210, 215, 225};
@@ -61,7 +62,8 @@ ccColor3B verdictColor(bmi::bench::ProbeVerdict v) {
 const char* verdictLabel(bmi::bench::ProbeVerdict v) {
     bool ru = (getLang() == Lang::RU);
     switch (v) {
-        case bmi::bench::ProbeVerdict::Green:  return ru ? "ОТЛИЧНО" : "PASS (GOOD)";
+        case bmi::bench::ProbeVerdict::Perfect: return ru ? "ИДЕАЛЬНО" : "PERFECT";
+        case bmi::bench::ProbeVerdict::Green:   return ru ? "ОТЛИЧНО" : "PASS (GOOD)";
         case bmi::bench::ProbeVerdict::Yellow: return ru ? "ВНИМАНИЕ" : "WARN (MODERATE)";
         case bmi::bench::ProbeVerdict::Red:    return ru ? "ПРОБЛЕМА" : "ISSUE";
         default:                               return "N/A";
@@ -275,7 +277,7 @@ CCNode* BmiPopup::makeSectionHeader(StrKey titleKey, StrKey helpKey, float rowW)
     lbl->setPosition({4.f, 11.f});
     node->addChild(lbl, 1);
 
-    auto* menu = CCMenu::create();
+    auto* menu = ScrollFriendlyMenu::create();
     menu->setPosition({0.f, 0.f});
     node->addChild(menu, 2);
 
@@ -292,7 +294,7 @@ CCNode* BmiPopup::makeSectionHeader(StrKey titleKey, StrKey helpKey, float rowW)
 }
 
 CCNode* BmiPopup::makeInfoNote(const std::string& text, float rowW, ccColor3B color) {
-    auto* lbl = makeWrappedBodyLabel(text, 0.56f, rowW - 14.f, color);
+    auto* lbl = makeWrappedBodyLabel(text, 0.62f, rowW - 14.f, color);
     lbl->setAnchorPoint({0.f, 1.f});
     float h = lbl->getScaledContentSize().height + 10.f;
 
@@ -348,7 +350,7 @@ CCNode* BmiPopup::makeToggleRow(
     lbl->setPosition({textX, rowH * 0.5f});
     row->addChild(lbl, 1);
 
-    auto* menu = CCMenu::create();
+    auto* menu = ScrollFriendlyMenu::create();
     menu->setPosition({0.f, 0.f});
     row->addChild(menu, 3);
 
@@ -438,7 +440,7 @@ CCNode* BmiPopup::makeNumericRow(
 
     // Visible range hint centered directly above the numeric input field
     auto* rangeLbl = CCLabelBMFont::create(tr(rangeKey), bodyFont().c_str());
-    rangeLbl->setScale(0.46f * bodyFontMul());
+    rangeLbl->setScale(0.52f * bodyFontMul());
     rangeLbl->setColor(enabled ? ccColor3B{165, 200, 245} : ccColor3B{120, 130, 145});
     rangeLbl->setPosition({kInputX, rowH - 8.f});
     row->addChild(rangeLbl, 2);
@@ -451,6 +453,7 @@ CCNode* BmiPopup::makeNumericRow(
     input->setEnabled(enabled);
     input->setPosition({kInputX, kCtrlY});
     row->addChild(input, 3);
+    attachScrollFriendlyInputGuard(row, input, enabled);
 
     input->setCallback([input, rangeLbl, onTextChanged = std::move(onTextChanged)](std::string const& val) {
         bool valid = onTextChanged ? onTextChanged(val) : true;
@@ -458,7 +461,7 @@ CCNode* BmiPopup::makeNumericRow(
         rangeLbl->setColor(valid ? ccColor3B{165, 200, 245} : ccColor3B{255, 95, 95});
     });
 
-    auto* menu = CCMenu::create();
+    auto* menu = ScrollFriendlyMenu::create();
     menu->setPosition({0.f, 0.f});
     row->addChild(menu, 4);
 
@@ -513,7 +516,7 @@ void BmiPopup::buildInputTab(std::vector<CCNode*>& rows, float rowW) {
     }
 
     // Bottom live card with input-specific telemetry (Unbuffered, Timestamps, MOVE filter, Sensor Probe)
-    const float cardH = 66.f;
+    const float cardH = 78.f;
     auto* card = CCNode::create();
     card->setContentSize({rowW, cardH});
     auto* cardBg = makeCleanPanel("square02b_001.png", {rowW, cardH}, {16, 26, 44}, 135);
@@ -526,7 +529,7 @@ void BmiPopup::buildInputTab(std::vector<CCNode*>& rows, float rowW) {
         m_liveDots.push_back({dot, bmi::core::SubsystemId::TouchBridge});
     }
     auto* hdr = CCLabelBMFont::create(tr(StrKey::LblInputLiveTitle), bodyFont().c_str());
-    hdr->setScale(0.58f * bodyFontMul());
+    hdr->setScale(0.64f * bodyFontMul());
     hdr->setColor({255, 225, 115});
     hdr->setAnchorPoint({0.f, 0.5f});
     hdr->setPosition({24.f, cardH - 11.f});
@@ -534,7 +537,7 @@ void BmiPopup::buildInputTab(std::vector<CCNode*>& rows, float rowW) {
 
     m_liveInputLbl = CCLabelBMFont::create("", bodyFont().c_str());
     m_liveInputLbl->setAlignment(kCCTextAlignmentLeft);
-    m_liveInputLbl->setScale(0.50f * bodyFontMul());
+    m_liveInputLbl->setScale(0.57f * bodyFontMul());
     m_liveInputLbl->setColor({210, 230, 255});
     m_liveInputLbl->setAnchorPoint({0.f, 1.f});
     m_liveInputLbl->setPosition({10.f, cardH - 22.f});
@@ -634,7 +637,7 @@ void BmiPopup::buildFramesTab(std::vector<CCNode*>& rows, float rowW) {
 
     // Detailed Live Display & Frame Pacing card (3 lines of display/frame telemetry)
     auto dispSt = bmi::core::StatusRegistry::get().getStatus(bmi::core::SubsystemId::DisplayMonitor);
-    const float cardH = 66.f;
+    const float cardH = 78.f;
     auto* card = CCNode::create();
     card->setContentSize({rowW, cardH});
     auto* cardBg = makeCleanPanel("square02b_001.png", {rowW, cardH}, {16, 26, 44}, 135);
@@ -647,7 +650,7 @@ void BmiPopup::buildFramesTab(std::vector<CCNode*>& rows, float rowW) {
         m_liveDots.push_back({dot, bmi::core::SubsystemId::DisplayMonitor});
     }
     auto* hdr = CCLabelBMFont::create(tr(StrKey::LblDeviceInfo), bodyFont().c_str());
-    hdr->setScale(0.58f * bodyFontMul());
+    hdr->setScale(0.64f * bodyFontMul());
     hdr->setColor({255, 225, 115});
     hdr->setAnchorPoint({0.f, 0.5f});
     hdr->setPosition({24.f, cardH - 11.f});
@@ -655,7 +658,7 @@ void BmiPopup::buildFramesTab(std::vector<CCNode*>& rows, float rowW) {
 
     m_liveSyncLbl = CCLabelBMFont::create("", bodyFont().c_str());
     m_liveSyncLbl->setAlignment(kCCTextAlignmentLeft);
-    m_liveSyncLbl->setScale(0.50f * bodyFontMul());
+    m_liveSyncLbl->setScale(0.57f * bodyFontMul());
     m_liveSyncLbl->setColor({210, 230, 255});
     m_liveSyncLbl->setAnchorPoint({0.f, 1.f});
     m_liveSyncLbl->setPosition({10.f, cardH - 22.f});
@@ -711,8 +714,46 @@ void BmiPopup::buildCbfTab(std::vector<CCNode*>& rows, float rowW) {
     rows.push_back(makeToggleRow(
         StrKey::LblCustomTps, "custom-tps-support",
         cfg.customTpsSupport.load(), cbfOn,
-        StrKey::HelpCustomTps, std::nullopt, rowW
+        StrKey::HelpCustomTps, std::nullopt, rowW, true
     ));
+    {
+        double curManualTps = cfg.customTpsValue.load();
+        std::string tpsStr  = (curManualTps < bmi::limits::kCustomTpsMinNonZero)
+            ? "0"
+            : fmtFloat(curManualTps, 2);
+        rows.push_back(makeNumericRow(
+            StrKey::LblCustomTpsVal, StrKey::RangeCustomTpsVal,
+            tpsStr, cbfOn && cfg.customTpsSupport.load(),
+            StrKey::HelpCustomTpsVal, std::nullopt, rowW,
+            "0123456789.,", 8,
+            [](const std::string& val) -> bool {
+                double parsed = 0.0;
+                if (!parseDoubleStrict(val, parsed) || !bmi::limits::isValidCustomTps(parsed)) {
+                    return false;
+                }
+                Mod::get()->setSettingValue<double>("custom-tps-value", bmi::limits::clampCustomTps(parsed));
+                return true;
+            },
+            [this](int dir) {
+                double cur = bmi::core::Config::get().customTpsValue.load();
+                const auto& presets = bmi::limits::kCustomTpsPresets;
+                int idx = 0;
+                if (dir > 0) {
+                    idx = static_cast<int>(presets.size()) - 1;
+                    for (size_t i = 0; i < presets.size(); ++i) {
+                        if (presets[i] > cur + 0.005) { idx = static_cast<int>(i); break; }
+                    }
+                } else {
+                    idx = 0;
+                    for (int i = static_cast<int>(presets.size()) - 1; i >= 0; --i) {
+                        if (presets[static_cast<size_t>(i)] < cur - 0.005) { idx = i; break; }
+                    }
+                }
+                Mod::get()->setSettingValue<double>("custom-tps-value", presets[static_cast<size_t>(idx)]);
+                this->buildTabContent(true);
+            }
+        ));
+    }
 
     // Trigger sync & Safe Mode
     rows.push_back(makeToggleRow(
@@ -739,7 +780,7 @@ void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
     // 1. Touch Sensor Probe card
     rows.push_back(makeSectionHeader(StrKey::SecSensorProbe, StrKey::HelpSecProbe, rowW));
     {
-        auto* desc = makeWrappedBodyLabel(tr(StrKey::ProbeDesc), 0.54f, rowW - 14.f, {205, 218, 238});
+        auto* desc = makeWrappedBodyLabel(tr(StrKey::ProbeDesc), 0.60f, rowW - 14.f, {205, 218, 238});
         desc->setAnchorPoint({0.f, 1.f});
 
         std::string resText;
@@ -767,7 +808,7 @@ void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
             resText = tr(StrKey::LblNotRunYet);
         }
 
-        auto* resLbl = makeWrappedBodyLabel(resText, 0.54f, rowW - 14.f, resColor);
+        auto* resLbl = makeWrappedBodyLabel(resText, 0.60f, rowW - 14.f, resColor);
         resLbl->setAnchorPoint({0.f, 1.f});
         m_probeLiveLbl = resLbl;
 
@@ -788,7 +829,7 @@ void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
         resLbl->setPosition({7.f, y});
         card->addChild(resLbl, 1);
 
-        auto* menu = CCMenu::create();
+        auto* menu = ScrollFriendlyMenu::create();
         menu->setPosition({0.f, 0.f});
         card->addChild(menu, 2);
 
@@ -817,55 +858,209 @@ void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
     {
         auto selPreset   = wave.selectedPreset();
         auto selDelivery = wave.deliveryMode();
-        bool allowNanos  = wave.supportsNanosecondInput();
+        bool allowNanos  = (selDelivery != bmi::bench::WaveDeliveryMode::UIThread) &&
+                           wave.supportsNanosecondInput();
         bool showCustom  = (selPreset == bmi::bench::WavePreset::Custom);
         bool busy        = wave.isBusy();
 
-        auto* desc = makeWrappedBodyLabel(tr(StrKey::WaveDesc), 0.54f, rowW - 14.f, {205, 218, 238});
+        auto* desc = makeWrappedBodyLabel(tr(StrKey::WaveDesc), 0.60f, rowW - 14.f, {205, 218, 238});
         desc->setAnchorPoint({0.f, 1.f});
 
-        std::string resText;
-        ccColor3B resColor = {175, 190, 210};
+        bool ru = (getLang() == Lang::RU);
         auto st = wave.state();
+        CCLabelBMFont* inpStLbl = nullptr;
+        CCLabelBMFont* frmStLbl = nullptr;
+        CCLabelBMFont* resLbl   = nullptr;
+        float resultBlockH      = 0.f;
+
+        auto localizedVerdict = [ru](bmi::bench::ProbeVerdict v) -> const char* {
+            switch (v) {
+                case bmi::bench::ProbeVerdict::Perfect: return ru ? "ИДЕАЛЬНО" : "PERFECT";
+                case bmi::bench::ProbeVerdict::Green:   return ru ? "ОТЛИЧНО" : "GOOD";
+                case bmi::bench::ProbeVerdict::Yellow: return ru ? "ВНИМАНИЕ" : "WARN";
+                case bmi::bench::ProbeVerdict::Red:    return ru ? "ПРОБЛЕМА" : "ISSUE";
+                default:                               return "N/A";
+            }
+        };
+
+        auto localizedInputReason = [ru](const bmi::bench::WaveTestResult& w) -> std::string {
+            if (!ru) return w.inputReason;
+            if (w.abortedByPause)    return "тест прерван (пауза или выход)";
+            if (w.abortedByDeath)    return "игрок погиб до конца теста";
+            if (w.notWaveMode)       return "не режим волны";
+            if (w.speedOrTwChanged)  return "сменилась скорость или Timewarp";
+            if (w.sizeChanged)       return "сменился размер волны";
+            if (w.touchedBoundary)   return "волна коснулась пола или потолка";
+            if (w.cbfWasActive && w.executedEvents < 4) return "клики не были обработаны уровнем";
+            if (!w.hasClickTiming || w.trimmedClicks < 4) return "мало чистых кликов волны";
+            if (w.inputVerdict == bmi::bench::ProbeVerdict::Perfect) {
+                return w.cbfWasActive ? "идеальная точность без потерь" : "идеальный тайминг ввода";
+            }
+            if (w.inputVerdict == bmi::bench::ProbeVerdict::Green) {
+                if (!w.cbfModEnabled)      return "чистый ввод (ваниль)";
+                if (w.clickOnStepsActive)  return "чистый ввод 240 TPS (CoS)";
+                if (w.cbfWasActive)        return "чистый субтиковый ввод";
+                return "чистый ввод (сток CBF)";
+            }
+            std::vector<std::string> parts;
+            double phaseP95 = std::max(w.holdErrP95Ms, w.releaseErrP95Ms);
+            if (w.cbfWasActive && w.clampedEvents > 0) {
+                parts.push_back(fmt::format("обрезано {:.1f}%", w.clampedPct));
+            }
+            if (w.cbfWasActive && w.resyncCount > 0) {
+                parts.push_back(fmt::format("ресинки {}", w.resyncCount));
+            }
+            if (phaseP95 > 0.35) {
+                std::string s = fmt::format("ошибка p95 {:.2f} мс", phaseP95);
+                if (w.clickOnStepsActive) s += " [CoS 240 TPS]";
+                parts.push_back(std::move(s));
+            } else if (w.clickErrMaxMs > 1.00) {
+                parts.push_back(fmt::format("скачок макс {:.2f} мс", w.clickErrMaxMs));
+            }
+            if (std::abs(w.biasMs) > 0.25) {
+                parts.push_back(fmt::format("перекос {:+.2f} мс", w.biasMs));
+            }
+            if (w.hasWaveGeometry && w.waveWobbleBlocks > 0.10) {
+                parts.push_back(fmt::format("болтанка {:.2f} бл.", w.waveWobbleBlocks));
+            }
+            if (w.hasDriftBlocks && std::abs(w.waveDriftBlocks) > 0.15) {
+                parts.push_back(fmt::format("увод {:+.2f} бл.", w.waveDriftBlocks));
+            }
+            std::string out;
+            for (size_t i = 0; i < parts.size(); ++i) {
+                if (i > 0) out += ", ";
+                out += parts[i];
+            }
+            return out.empty() ? std::string("разброс ввода") : out;
+        };
+
+        auto localizedFramesReason = [ru](const bmi::bench::WaveTestResult& w) -> std::string {
+            if (!ru) return w.framesReason;
+            if (w.frameCount < 10) return "записано мало кадров";
+            if (w.framesVerdict == bmi::bench::ProbeVerdict::Perfect) return "идеальный темп без единого срыва";
+            if (w.framesVerdict == bmi::bench::ProbeVerdict::Green) return "стабильный темп кадров";
+            std::vector<std::string> parts;
+            if (w.targetFpsRef > 0 && w.fpsRatioPct < 97.0) {
+                parts.push_back(fmt::format("средн. {:.1f}/{} FPS ({:.0f}%)", w.avgFps, w.targetFpsRef, w.fpsRatioPct));
+            }
+            if (w.overrunPct > 1.0) {
+                parts.push_back(fmt::format("превышения {:.1f}%", w.overrunPct));
+            }
+            if (w.latchMissPct > 1.0) {
+                parts.push_back(fmt::format("промахи VSync {:.1f}%", w.latchMissPct));
+            }
+            std::string out;
+            for (size_t i = 0; i < parts.size(); ++i) {
+                if (i > 0) out += ", ";
+                out += parts[i];
+            }
+            return out.empty() ? std::string("нестабильные кадры") : out;
+        };
+
         if (st == bmi::bench::WaveRunState::Armed) {
-            resText  = tr(StrKey::WaveArmedNote);
-            resColor = {255, 220, 100};
+            resLbl = makeWrappedBodyLabel(tr(StrKey::WaveArmedNote), 0.58f, rowW - 14.f, {255, 220, 100});
+            resLbl->setAnchorPoint({0.f, 1.f});
+            m_waveLiveLbl = resLbl;
+            resultBlockH  = resLbl->getScaledContentSize().height;
         } else if (st == bmi::bench::WaveRunState::Warmup) {
-            resText  = tr(StrKey::WaveWarmupNote);
-            resColor = {255, 220, 100};
+            resLbl = makeWrappedBodyLabel(tr(StrKey::WaveWarmupNote), 0.58f, rowW - 14.f, {255, 220, 100});
+            resLbl->setAnchorPoint({0.f, 1.f});
+            m_waveLiveLbl = resLbl;
+            resultBlockH  = resLbl->getScaledContentSize().height;
         } else if (st == bmi::bench::WaveRunState::Running) {
             char buf[96];
             std::snprintf(buf, sizeof(buf), tr(StrKey::WaveRunningFmt), wave.injectedSoFar(), wave.plannedEdges());
-            resText  = buf;
-            resColor = {115, 235, 255};
+            resLbl = makeWrappedBodyLabel(buf, 0.58f, rowW - 14.f, {115, 235, 255});
+            resLbl->setAnchorPoint({0.f, 1.f});
+            m_waveLiveLbl = resLbl;
+            resultBlockH  = resLbl->getScaledContentSize().height;
         } else if (wave.hasResult()) {
             auto const& w = wave.lastResult();
-            char extraLine[120] = {};
-            if (w.hasWaveCoords) {
-                std::snprintf(extraLine, sizeof(extraLine), "\nWave dY/cyc: %+.3f | PeakDrift: %+.2f", w.netDyPerCycle, w.peakDriftY);
-            }
-            char buf[384];
-            std::snprintf(
-                buf, sizeof(buf),
-                "[%s] %s/%s ms | Inj: %d | Exec: %d | Clamped: %d (%.1f%%)\n"
-                "E2E: p50 %.2f | p95 %.2f ms | FPS: %.1f (dt95 %.2f ms)\n"
-                "SimClock: maxErr %.2f ms | Resyncs: %d | LatchMiss: %d%s",
-                verdictLabel(w.verdict),
-                bmi::bench::formatWaveDurationMs(w.holdMs, w.usesNanos).c_str(),
-                bmi::bench::formatWaveDurationMs(w.releaseMs, w.usesNanos).c_str(),
-                w.injectedEdges, w.executedEvents, w.clampedEvents, w.clampedPct,
-                w.evToExecP50Ms, w.evToExecP95Ms, w.avgFps, w.dtP95Ms,
-                w.phaseErrMaxMs, w.resyncCount, w.latchMissDelta, extraLine
-            );
-            resText  = buf;
-            resColor = verdictColor(w.verdict);
-        } else {
-            resText = tr(StrKey::LblNotRunYet);
-        }
+            std::string inpLine = ru
+                ? fmt::format("Ввод (Input): {} - {}", localizedVerdict(w.inputVerdict), localizedInputReason(w))
+                : fmt::format("Input: {} - {}", localizedVerdict(w.inputVerdict), localizedInputReason(w));
+            std::string frmLine = ru
+                ? fmt::format("Кадры (Frames): {} - {}", localizedVerdict(w.framesVerdict), localizedFramesReason(w))
+                : fmt::format("Frames: {} - {}", localizedVerdict(w.framesVerdict), localizedFramesReason(w));
 
-        auto* resLbl = makeWrappedBodyLabel(resText, 0.52f, rowW - 14.f, resColor);
-        resLbl->setAnchorPoint({0.f, 1.f});
-        m_waveLiveLbl = resLbl;
+            inpStLbl = makeWrappedBodyLabel(inpLine, 0.58f, rowW - 14.f, verdictColor(w.inputVerdict));
+            inpStLbl->setAnchorPoint({0.f, 1.f});
+            frmStLbl = makeWrappedBodyLabel(frmLine, 0.58f, rowW - 14.f, verdictColor(w.framesVerdict));
+            frmStLbl->setAnchorPoint({0.f, 1.f});
+
+            std::string holdStr = bmi::bench::formatWaveDurationMs(w.holdMs, w.usesNanos);
+            std::string relStr  = bmi::bench::formatWaveDurationMs(w.releaseMs, w.usesNanos);
+            std::string detail;
+            detail += ru
+                ? fmt::format("Режим (Preset): {}/{} мс ({} кликов)\n", holdStr, relStr, w.injectedEdges)
+                : fmt::format("Preset: {}/{} ms ({} edges)\n", holdStr, relStr, w.injectedEdges);
+
+            if (w.hasClickTiming) {
+                detail += ru
+                    ? fmt::format("Ошибка клика (Click Error): p50 {:.2f} | p95 {:.2f} | макс {:.2f} мс\n",
+                        w.clickErrP50Ms, w.clickErrP95Ms, w.clickErrMaxMs)
+                    : fmt::format("Click Timing Error (Click Error): p50 {:.2f} | p95 {:.2f} | max {:.2f} ms\n",
+                        w.clickErrP50Ms, w.clickErrP95Ms, w.clickErrMaxMs);
+                detail += ru
+                    ? fmt::format("Удержание / Отпускание (UP / DN p95): {:.2f} / {:.2f} мс | Перекос (Bias): {:+.2f} мс\n",
+                        w.holdErrP95Ms, w.releaseErrP95Ms, w.biasMs)
+                    : fmt::format("Hold / Release (UP / DN p95): {:.2f} / {:.2f} ms | Bias: {:+.2f} ms\n",
+                        w.holdErrP95Ms, w.releaseErrP95Ms, w.biasMs);
+            }
+            if (w.hasWaveGeometry) {
+                if (w.hasDriftBlocks) {
+                    detail += ru
+                        ? fmt::format("Болтанка (Wobble): {:.3f} бл. | Увод (Drift / {}): {:+.3f} бл.\n",
+                            w.waveWobbleBlocks, w.driftRefClicks, w.waveDriftBlocks)
+                        : fmt::format("Wave Wobble: {:.3f} bl | Drift (per {}): {:+.3f} bl\n",
+                            w.waveWobbleBlocks, w.driftRefClicks, w.waveDriftBlocks);
+                } else {
+                    detail += ru
+                        ? fmt::format("Болтанка (Wobble): {:.3f} бл. | Увод (Drift): н/д (разные знач.)\n", w.waveWobbleBlocks)
+                        : fmt::format("Wave Wobble: {:.3f} bl | Drift: N/A (hold != release)\n", w.waveWobbleBlocks);
+                }
+            }
+
+            if (w.targetFpsRef > 0) {
+                detail += ru
+                    ? fmt::format("Кадры (FPS): средн. {:.1f} / мин. {:.1f} (цель {}) | 95% кадр (dt95): {:.2f} мс\n",
+                        w.avgFps, w.minFps, w.targetFpsRef, w.dtP95Ms)
+                    : fmt::format("Framerate (FPS): avg {:.1f} / min {:.1f} (target {}) | Frame p95 (dt95): {:.2f} ms\n",
+                        w.avgFps, w.minFps, w.targetFpsRef, w.dtP95Ms);
+            } else {
+                detail += ru
+                    ? fmt::format("Кадры (FPS): средн. {:.1f} / мин. {:.1f} | 95% кадр (dt95): {:.2f} мс\n",
+                        w.avgFps, w.minFps, w.dtP95Ms)
+                    : fmt::format("Framerate (FPS): avg {:.1f} / min {:.1f} | Frame p95 (dt95): {:.2f} ms\n",
+                        w.avgFps, w.minFps, w.dtP95Ms);
+            }
+
+            if (w.cbfWasActive) {
+                detail += ru
+                    ? fmt::format("Обрезано (Clamped): {} ({:.1f}%) | Ресинки (Resyncs): {} | Промахи VSync: {:.1f}%",
+                        w.clampedEvents, w.clampedPct, w.resyncCount, w.latchMissPct)
+                    : fmt::format("Clamped Inputs (Clamped): {} ({:.1f}%) | Resyncs: {} | VSync Miss: {:.1f}%",
+                        w.clampedEvents, w.clampedPct, w.resyncCount, w.latchMissPct);
+            } else {
+                detail += ru
+                    ? fmt::format("Промахи VSync (LatchMiss): {:.1f}% | Превышения (Overruns): {:.1f}%",
+                        w.latchMissPct, w.overrunPct)
+                    : fmt::format("VSync Miss (LatchMiss): {:.1f}% | Overruns: {:.1f}%",
+                        w.latchMissPct, w.overrunPct);
+            }
+
+            resLbl = makeWrappedBodyLabel(detail, 0.56f, rowW - 14.f, {215, 228, 245});
+            resLbl->setAnchorPoint({0.f, 1.f});
+            m_waveLiveLbl = resLbl;
+            resultBlockH = inpStLbl->getScaledContentSize().height + 2.f
+                         + frmStLbl->getScaledContentSize().height + 4.f
+                         + resLbl->getScaledContentSize().height;
+        } else {
+            resLbl = makeWrappedBodyLabel(tr(StrKey::LblNotRunYet), 0.58f, rowW - 14.f, {175, 190, 210});
+            resLbl->setAnchorPoint({0.f, 1.f});
+            m_waveLiveLbl = resLbl;
+            resultBlockH  = resLbl->getScaledContentSize().height;
+        }
 
         float customBlockH = showCustom ? 58.f : 0.f;
         float presetsBlockH = 48.f;  // 2x2 grid of 4 presets
@@ -875,7 +1070,7 @@ void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
                            + presetsBlockH + 4.f
                            + deliveryBlockH + 4.f
                            + customBlockH
-                           + resLbl->getScaledContentSize().height + 60.f;
+                           + resultBlockH + 66.f;
         auto* card = CCNode::create();
         card->setContentSize({rowW, cardH});
 
@@ -888,7 +1083,7 @@ void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
         card->addChild(desc, 1);
         y -= desc->getScaledContentSize().height + 6.f;
 
-        auto* menu = CCMenu::create();
+        auto* menu = ScrollFriendlyMenu::create();
         menu->setPosition({0.f, 0.f});
         card->addChild(menu, 2);
 
@@ -917,18 +1112,25 @@ void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
         }
         y -= presetsBlockH + 4.f;
 
-        // Delivery mode row: [Ideal (0 ms)] [Sensor Profile]
-        const StrKey dKeys[2] = {StrKey::ModeDeliveryIdeal, StrKey::ModeDeliverySensor};
-        for (int i = 0; i < 2; ++i) {
-            bool active = (static_cast<int>(selDelivery) == i);
+        // Delivery mode row: [UI Pipeline (Rec)] [Ideal (0 ms)] [Sensor Profile]
+        struct DelivOpt { StrKey key; int modeVal; };
+        const DelivOpt dOpts[3] = {
+            {StrKey::ModeDeliveryUi,     static_cast<int>(bmi::bench::WaveDeliveryMode::UIThread)},
+            {StrKey::ModeDeliveryIdeal,  static_cast<int>(bmi::bench::WaveDeliveryMode::Ideal)},
+            {StrKey::ModeDeliverySensor, static_cast<int>(bmi::bench::WaveDeliveryMode::SensorProfile)}
+        };
+        float dGap = 4.f;
+        float dW   = (rowW - 14.f - dGap * 2.f) / 3.f;
+        for (int i = 0; i < 3; ++i) {
+            bool active = (static_cast<int>(selDelivery) == dOpts[i].modeVal);
             auto* db = makeCleanGdBtn(
-                tr(dKeys[i]), pW, 20.f, active ? "GJ_button_05.png" : "GJ_button_04.png",
-                this, menu_selector(BmiPopup::onWaveDeliveryClicked), 0.36f, false
+                tr(dOpts[i].key), dW, 20.f, active ? "GJ_button_05.png" : "GJ_button_04.png",
+                this, menu_selector(BmiPopup::onWaveDeliveryClicked), 0.32f, false
             );
-            db->setTag(i);
+            db->setTag(dOpts[i].modeVal);
             db->setEnabled(!busy);
             db->setOpacity(busy ? 130 : 255);
-            float bx = 7.f + pW * 0.5f + static_cast<float>(i) * (pW + pGap);
+            float bx = 7.f + dW * 0.5f + static_cast<float>(i) * (dW + dGap);
             db->setPosition({bx, y - 10.f});
             menu->addChild(db);
         }
@@ -949,13 +1151,13 @@ void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
                                       std::function<bool(const std::string&)> cb) {
                 float cx = 9.f + colW * (static_cast<float>(col) + 0.5f);
                 auto* fl = CCLabelBMFont::create(tr(kLbl), bodyFont().c_str());
-                fl->setScale(0.48f * bodyFontMul());
+                fl->setScale(0.54f * bodyFontMul());
                 fl->setColor({240, 244, 252});
                 fl->setPosition({cx, lblY});
                 card->addChild(fl, 2);
 
                 auto* rl = CCLabelBMFont::create(tr(kRange), bodyFont().c_str());
-                rl->setScale(0.42f * bodyFontMul());
+                rl->setScale(0.48f * bodyFontMul());
                 rl->setColor({165, 205, 245});
                 rl->setPosition({cx, rangeY});
                 card->addChild(rl, 2);
@@ -968,6 +1170,7 @@ void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
                 inp->setEnabled(!busy);
                 inp->setPosition({cx, inpY});
                 card->addChild(inp, 3);
+                attachScrollFriendlyInputGuard(card, inp, !busy);
                 inp->setCallback([inp, fl, rl, cb = std::move(cb)](std::string const& v) {
                     bool ok = cb ? cb(v) : true;
                     setTextInputDigitsColor(inp, ok ? ccColor3B{255, 255, 255} : ccColor3B{255, 75, 75});
@@ -1011,16 +1214,34 @@ void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
             y -= customBlockH;
         }
 
+        if (inpStLbl && frmStLbl) {
+            inpStLbl->setPosition({7.f, y});
+            card->addChild(inpStLbl, 1);
+            y -= inpStLbl->getScaledContentSize().height + 2.f;
+
+            frmStLbl->setPosition({7.f, y});
+            card->addChild(frmStLbl, 1);
+            y -= frmStLbl->getScaledContentSize().height + 4.f;
+        }
         resLbl->setPosition({7.f, y});
         card->addChild(resLbl, 1);
 
-        // Dedicated 2-column row for copying Test Level ID and Test List ID
+        // Primary action button ABOVE the Test Level ID & Test List ID buttons
+        auto* armBtn = makeCleanGdBtn(
+            busy ? tr(StrKey::BtnCancelWave) : tr(StrKey::BtnArmWave),
+            std::min(176.f, rowW - 14.f), 23.f, busy ? "GJ_button_06.png" : "GJ_button_01.png",
+            this, menu_selector(BmiPopup::onWaveArmClicked), 0.42f, false
+        );
+        armBtn->setPosition({rowW * 0.5f, 45.f});
+        menu->addChild(armBtn);
+
+        // 2-column row below: Copy Test Level ID & Copy Test List ID
         auto* idBtn = makeCleanGdBtn(
             tr(StrKey::BtnCopyLevelId),
             pW, 21.f, "GJ_button_04.png",
             this, menu_selector(BmiPopup::onCopyTestLevelIdClicked), 0.38f, false
         );
-        idBtn->setPosition({7.f + pW * 0.5f, 43.f});
+        idBtn->setPosition({7.f + pW * 0.5f, 16.f});
         menu->addChild(idBtn);
 
         auto* listBtn = makeCleanGdBtn(
@@ -1028,16 +1249,8 @@ void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
             pW, 21.f, "GJ_button_04.png",
             this, menu_selector(BmiPopup::onCopyTestListIdClicked), 0.38f, false
         );
-        listBtn->setPosition({7.f + pW * 1.5f + pGap, 43.f});
+        listBtn->setPosition({7.f + pW * 1.5f + pGap, 16.f});
         menu->addChild(listBtn);
-
-        auto* armBtn = makeCleanGdBtn(
-            busy ? tr(StrKey::BtnCancelWave) : tr(StrKey::BtnArmWave),
-            std::min(176.f, rowW - 14.f), 23.f, busy ? "GJ_button_06.png" : "GJ_button_01.png",
-            this, menu_selector(BmiPopup::onWaveArmClicked), 0.42f, false
-        );
-        armBtn->setPosition({rowW * 0.5f, 16.f});
-        menu->addChild(armBtn);
 
         rows.push_back(card);
     }
@@ -1052,7 +1265,7 @@ void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
         bg->setPosition({rowW * 0.5f, barH * 0.5f});
         bar->addChild(bg, 0);
 
-        auto* menu = CCMenu::create();
+        auto* menu = ScrollFriendlyMenu::create();
         menu->setPosition({0.f, 0.f});
         bar->addChild(menu, 1);
 
@@ -1170,7 +1383,7 @@ void BmiPopup::onWavePresetClicked(CCObject* sender) {
 
 void BmiPopup::onWaveDeliveryClicked(CCObject* sender) {
     int idx = sender ? sender->getTag() : 0;
-    if (idx < 0 || idx > 1) return;
+    if (idx < 0 || idx > 2) return;
     bmi::bench::WaveRunner::get().setDeliveryMode(static_cast<bmi::bench::WaveDeliveryMode>(idx));
     buildTabContent(true);
 }
@@ -1301,7 +1514,7 @@ void BmiPopup::refreshLiveStatusBar() {
         );
         m_liveInputLbl->setString(buf);
         float maxW  = m_winW - 58.f;
-        float baseS = 0.50f * bodyFontMul();
+        float baseS = 0.57f * bodyFontMul();
         m_liveInputLbl->setScale(baseS);
         if (m_liveInputLbl->getScaledContentSize().width > maxW && m_liveInputLbl->getScaledContentSize().width > 0.1f) {
             m_liveInputLbl->setScale(baseS * (maxW / m_liveInputLbl->getScaledContentSize().width));
@@ -1339,7 +1552,7 @@ void BmiPopup::refreshLiveStatusBar() {
         );
         m_liveSyncLbl->setString(buf);
         float maxW  = m_winW - 58.f;
-        float baseS = 0.50f * bodyFontMul();
+        float baseS = 0.57f * bodyFontMul();
         m_liveSyncLbl->setScale(baseS);
         if (m_liveSyncLbl->getScaledContentSize().width > maxW && m_liveSyncLbl->getScaledContentSize().width > 0.1f) {
             m_liveSyncLbl->setScale(baseS * (maxW / m_liveSyncLbl->getScaledContentSize().width));

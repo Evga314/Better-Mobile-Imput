@@ -8,7 +8,8 @@ enum class ProbeVerdict : uint8_t {
     None = 0,
     Green,
     Yellow,
-    Red
+    Red,
+    Perfect
 };
 
 struct SensorProbeResult {
