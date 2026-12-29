@@ -4,6 +4,8 @@
 #include "core/config.hpp"
 #include "core/status.hpp"
 #include "physics/cbf_adapter.hpp"
+#include "physics/custom_tps.hpp"
+#include "physics/sim_clock.hpp"
 #include "platform/android/adpf_session.hpp"
 #include "platform/android/egl_hooks.hpp"
 #include "platform/android/touch_bridge.hpp"
@@ -124,6 +126,28 @@ class $modify(BmiDirector, CCDirector) {
             }
             if (auto warn = status.consumeDeferredWarning(); !warn.empty()) {
                 bmi::ui::showBmiToast(warn, NotificationIcon::Warning, 4.0f);
+            }
+            if (cfg.notifyDesync.load(std::memory_order_relaxed)) {
+                double manTps = 0.0, detTps = 240.0;
+                if (bmi::physics::CustomTpsTracker::get().consumeMismatchWarning(manTps, detTps)) {
+                    // Clear any resync warnings caused by the same manual TPS mismatch
+                    (void)bmi::physics::AndroidSimClock::get().consumeResyncWarning();
+                    char msgBuf[160];
+                    std::snprintf(
+                        msgBuf, sizeof(msgBuf),
+                        bmi::ui::tr(bmi::ui::StrKey::NotifTpsMismatchFmt),
+                        manTps, detTps
+                    );
+                    bmi::ui::showBmiToast(msgBuf, NotificationIcon::Warning, 4.5f);
+                } else if (int resyncs = bmi::physics::AndroidSimClock::get().consumeResyncWarning(); resyncs > 0) {
+                    char msgBuf[160];
+                    std::snprintf(
+                        msgBuf, sizeof(msgBuf),
+                        bmi::ui::tr(bmi::ui::StrKey::NotifSimResyncFmt),
+                        resyncs
+                    );
+                    bmi::ui::showBmiToast(msgBuf, NotificationIcon::Warning, 4.0f);
+                }
             }
         }
 

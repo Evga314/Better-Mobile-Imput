@@ -49,6 +49,7 @@ public:
     std::atomic<bool>    precisionFix{true};
     std::atomic<double>  inputWindowMs{limits::kInputWindowDefaultMs};
     std::atomic<bool>    customTpsSupport{false};
+    std::atomic<double>  customTpsValue{limits::kCustomTpsDefault};
     std::atomic<bool>    midStepSpawnSync{false};
 
     // Diagnostics

@@ -5,7 +5,7 @@
     },
     "id": "evga314.better_mobile_input",
     "name": "Better Mobile Input",
-    "version": "v0.3.0-beta.1",
+    "version": "v0.3.0-beta.2",
     "developer": "Evga314",
     "description": "Low-latency Android touch input, VSync-anchored frame pacing, built-in precision tests, and Android-tuned Click Between Frames.",
     "incompatibilities": {
@@ -132,8 +132,8 @@
         "input-window-ms": {
             "type": "float",
             "name": "Android Input Window (ms)",
-            "description": "Delivery buffer before physics step window to prevent boundary clipping (0.0 - 20.0 ms, default 1.5 ms; requires Precision Fix).",
-            "default": 1.5,
+            "description": "Delivery buffer before physics step window to prevent boundary clipping (0.0 - 20.0 ms, default 0.0 ms; requires Precision Fix).",
+            "default": 0.0,
             "min": 0.0,
             "max": 20.0,
             "control": {
@@ -145,9 +145,22 @@
         "custom-tps-support": {
             "type": "bool",
             "name": "Custom TPS Support (Experimental)",
-            "description": "Auto-detects non-240 TPS from external mods for compatibility/testing. Warning: altering TPS is considered cheating on leaderboards/lists. Keep OFF for vanilla 240 TPS.",
+            "description": "Not a built-in TPS bypass - only keeps CBF sub-tick calculations synchronized when an external mod changes TPS (auto-detects 30 - 10000 TPS at 0.01 precision, or uses the manual value below). Warning: altering TPS is considered cheating on leaderboards/lists. Keep OFF for vanilla 240 TPS.",
             "default": false,
             "enable-if": "cbf-enabled"
+        },
+        "custom-tps-value": {
+            "type": "float",
+            "name": "Custom TPS Value (0 = Auto)",
+            "description": "Not a built-in TPS bypass. 0 = Auto-detect TPS from external mods; 30 - 10000 (0.01 precision) = manual TPS lock from frame 0 with no warmup.",
+            "default": 0.0,
+            "min": 0.0,
+            "max": 10000.0,
+            "control": {
+                "slider": false,
+                "input": true
+            },
+            "enable-if": "cbf-enabled && custom-tps-support"
         },
         "midstep-spawn-sync": {
             "type": "bool",
@@ -181,5 +194,9 @@
                 "charset": "32-126,1025,1105,1040-1103"
             }
         }
+    },
+    "links": {
+        "source": "https://github.com/Evga314/Better-Mobile-Input",
+        "homepage": "https://github.com/Evga314/Better-Mobile-Input"
     }
 }

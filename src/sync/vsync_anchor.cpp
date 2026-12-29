@@ -297,22 +297,33 @@ void VsyncAnchor::updateBeforeSwap(
     if (m_emaWaitMs < 0.0) m_emaWaitMs = waitMs;
     else m_emaWaitMs = m_emaWaitMs * 0.70 + waitMs * 0.30;
 
-    // One-slot BufferQueue drain guard
+    // Heavy-load guard: avoid triggering false BufferQueue drains or LatchMisses
+    // when heavy levels naturally exceed the frame budget (prevents double-penalty stutters)
+    const bool normalWork = (workMs < 0.0 || workMs < periodMs * 0.82);
+    const bool heavyLoad  = (heavyCooldown > 0) || !normalWork || (m_emaWorkMs >= periodMs * 0.88);
+    static int64_t s_lastDrainLogNs = 0;
+    static int64_t s_lastMissLogNs  = 0;
+    static int     s_suppressedMiss = 0;
+
+    // One-slot BufferQueue drain guard (light/normal load only)
     if (m_drainCooldown > 0) {
         m_drainCooldown--;
-    } else if (waitMs > periodMs + 0.35 && m_emaWaitMs > periodMs + 0.35) {
+    } else if (!heavyLoad && waitMs > periodMs + 0.35 && m_emaWaitMs > periodMs + 0.35) {
         m_extraDrainSlots = 1;
         m_drainCooldown   = 10;
         m_drainCnt++;
         if (cfg.debugLog.load(std::memory_order_relaxed)) {
-            log::info("BMI: Queue drain (1 slot) triggered (wait={:.2f}ms ema={:.2f}ms)", waitMs, m_emaWaitMs);
+            int64_t logNow = bmi::clock::nowMonotonicNs();
+            if (logNow - s_lastDrainLogNs >= 2'000'000'000LL) {
+                s_lastDrainLogNs = logNow;
+                log::info("BMI: Queue drain (1 slot) triggered (wait={:.2f}ms ema={:.2f}ms)", waitMs, m_emaWaitMs);
+            }
         }
     }
 
     // Sustained sync-drift detector (active unpaused PlayLayer only)
-    bool normalWork = (workMs < 0.0 || workMs < periodMs * 0.80);
     if (m_inActiveLevel && m_frameCount >= 30 &&
-        normalWork && heavyCooldown == 0 && m_drainCooldown == 0 &&
+        !heavyLoad && m_drainCooldown == 0 &&
         waitMs > periodMs * 0.85) {
         if (++m_desyncStreak >= 8) m_levelDesyncFrames++;
     } else {
@@ -325,11 +336,19 @@ void VsyncAnchor::updateBeforeSwap(
         periodMs * 0.75
     );
     double prevLowThresh = std::min(marginMs + 1.2, periodMs * 0.65);
-    if (m_frameCount >= 15 && m_prevWaitMs > 0.0 && m_prevWaitMs < prevLowThresh && waitMs > periodMs * 0.85) {
+    const bool genuineMiss = (heavyCooldown == 0) && (workMs < 0.0 || workMs < periodMs * 0.90);
+    if (genuineMiss && m_frameCount >= 15 && m_prevWaitMs > 0.0 && m_prevWaitMs < prevLowThresh && waitMs > periodMs * 0.85) {
         m_latchMissCnt++;
         if (cfg.debugLog.load(std::memory_order_relaxed)) {
-            log::warn("BMI: LATCH MISS (prevWait={:.2f}ms -> wait={:.2f}ms, a2p={:.2f}ms, work={:.2f}ms, phaseErr={:+.2f}ms)",
-                m_prevWaitMs, waitMs, a2pMs, m_emaWorkMs, m_lastPhaseErrMs);
+            int64_t logNow = bmi::clock::nowMonotonicNs();
+            if (logNow - s_lastMissLogNs >= 2'000'000'000LL) {
+                s_lastMissLogNs = logNow;
+                log::warn("BMI: LATCH MISS (prevWait={:.2f}ms -> wait={:.2f}ms, a2p={:.2f}ms, work={:.2f}ms, phaseErr={:+.2f}ms, suppressed={})",
+                    m_prevWaitMs, waitMs, a2pMs, m_emaWorkMs, m_lastPhaseErrMs, s_suppressedMiss);
+                s_suppressedMiss = 0;
+            } else {
+                s_suppressedMiss++;
+            }
         }
     }
     m_prevWaitMs = waitMs;

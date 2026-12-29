@@ -60,10 +60,23 @@ void FramePacer::afterDrawScene(int64_t drawNs, EGLDisplay dpy, EGLSurface surf)
     m_drawNs = drawNs;
     int64_t baseNs = resolveBasePeriodNs();
     int64_t slowThreshNs = (baseNs > 0) ? ((baseNs * 80) / 100) : 4'500'000LL;
+    if (baseNs > 0 && drawNs >= ((baseNs * 88) / 100)) {
+        m_heavyCooldown.store(12, std::memory_order_relaxed);
+    }
     if (bmi::core::Config::get().debugLog.load(std::memory_order_relaxed) && drawNs >= slowThreshNs) {
-        log::warn("BMI: SLOW drawScene = {:.2f}ms (thresh={:.2f}ms)",
-            static_cast<double>(drawNs) / 1e6,
-            static_cast<double>(slowThreshNs) / 1e6);
+        static int64_t s_lastSlowLogNs = 0;
+        static int     s_suppressedSlow = 0;
+        int64_t logNow = bmi::clock::nowMonotonicNs();
+        if (logNow - s_lastSlowLogNs >= 2'000'000'000LL) {
+            s_lastSlowLogNs = logNow;
+            log::warn("BMI: SLOW drawScene = {:.2f}ms (thresh={:.2f}ms, suppressed={})",
+                static_cast<double>(drawNs) / 1e6,
+                static_cast<double>(slowThreshNs) / 1e6,
+                s_suppressedSlow);
+            s_suppressedSlow = 0;
+        } else {
+            s_suppressedSlow++;
+        }
     }
 
     int64_t tSyncStart = bmi::clock::nowMonotonicNs();
@@ -148,14 +161,23 @@ void FramePacer::paceFrame() {
             if (overNs >= 1'500'000LL && overNs <= 80'000'000LL) {
                 m_overrunCnt++;
                 if (cfg.debugLog.load(std::memory_order_relaxed)) {
-                    log::warn("BMI: FRAME OVERRUN +{:.2f}ms [sleepOver={:.2f} glGap={:.2f} draw={:.2f} sync={:.2f} preSwap={:.2f} swap={:.2f}]ms",
-                        static_cast<double>(overNs) / 1e6,
-                        static_cast<double>(m_lastSleepOverNs) / 1e6,
-                        static_cast<double>(m_glGapNs) / 1e6,
-                        static_cast<double>(m_drawNs) / 1e6,
-                        static_cast<double>(m_syncNs) / 1e6,
-                        static_cast<double>(m_preSwapNs) / 1e6,
-                        static_cast<double>(m_swapNs) / 1e6);
+                    static int64_t s_lastOverALogNs = 0;
+                    static int     s_suppressedOverA = 0;
+                    if (now - s_lastOverALogNs >= 2'000'000'000LL) {
+                        s_lastOverALogNs = now;
+                        log::warn("BMI: FRAME OVERRUN +{:.2f}ms [sleepOver={:.2f} glGap={:.2f} draw={:.2f} sync={:.2f} preSwap={:.2f} swap={:.2f}]ms (suppressed={})",
+                            static_cast<double>(overNs) / 1e6,
+                            static_cast<double>(m_lastSleepOverNs) / 1e6,
+                            static_cast<double>(m_glGapNs) / 1e6,
+                            static_cast<double>(m_drawNs) / 1e6,
+                            static_cast<double>(m_syncNs) / 1e6,
+                            static_cast<double>(m_preSwapNs) / 1e6,
+                            static_cast<double>(m_swapNs) / 1e6,
+                            s_suppressedOverA);
+                        s_suppressedOverA = 0;
+                    } else {
+                        s_suppressedOverA++;
+                    }
                 }
             }
 
@@ -166,7 +188,10 @@ void FramePacer::paceFrame() {
                 ));
                 int64_t nextLatchNs = plan.targetLatchNs + kNext * T;
                 int64_t nextWakeNs  = nextLatchNs - plan.leadNs;
-                if (nextWakeNs > now) {
+                // Heavy-Load Passthrough: if drawScene itself was heavy, skip alignment sleep
+                // so GLThread immediately starts the next frame instead of piling on extra delay
+                bool heavyDraw = (m_drawNs >= (T * 75) / 100);
+                if (!heavyDraw && nextWakeNs > now) {
                     bmi::clock::sleepUntilMonotonicNs(nextWakeNs, spinMargin);
                     int64_t actualWakeNs = bmi::clock::nowMonotonicNs();
                     m_lastSleepOverNs = (actualWakeNs > nextWakeNs) ? (actualWakeNs - nextWakeNs) : 0;
@@ -204,14 +229,23 @@ void FramePacer::paceFrame() {
             if (overNs >= 1'500'000LL && overNs <= 80'000'000LL) {
                 m_overrunCnt++;
                 if (cfg.debugLog.load(std::memory_order_relaxed)) {
-                    log::warn("BMI: FRAME OVERRUN +{:.2f}ms [sleepOver={:.2f} glGap={:.2f} draw={:.2f} sync={:.2f} preSwap={:.2f} swap={:.2f}]ms",
-                        static_cast<double>(overNs) / 1e6,
-                        static_cast<double>(m_lastSleepOverNs) / 1e6,
-                        static_cast<double>(m_glGapNs) / 1e6,
-                        static_cast<double>(m_drawNs) / 1e6,
-                        static_cast<double>(m_syncNs) / 1e6,
-                        static_cast<double>(m_preSwapNs) / 1e6,
-                        static_cast<double>(m_swapNs) / 1e6);
+                    static int64_t s_lastOverBLogNs = 0;
+                    static int     s_suppressedOverB = 0;
+                    if (now - s_lastOverBLogNs >= 2'000'000'000LL) {
+                        s_lastOverBLogNs = now;
+                        log::warn("BMI: FRAME OVERRUN +{:.2f}ms [sleepOver={:.2f} glGap={:.2f} draw={:.2f} sync={:.2f} preSwap={:.2f} swap={:.2f}]ms (suppressed={})",
+                            static_cast<double>(overNs) / 1e6,
+                            static_cast<double>(m_lastSleepOverNs) / 1e6,
+                            static_cast<double>(m_glGapNs) / 1e6,
+                            static_cast<double>(m_drawNs) / 1e6,
+                            static_cast<double>(m_syncNs) / 1e6,
+                            static_cast<double>(m_preSwapNs) / 1e6,
+                            static_cast<double>(m_swapNs) / 1e6,
+                            s_suppressedOverB);
+                        s_suppressedOverB = 0;
+                    } else {
+                        s_suppressedOverB++;
+                    }
                 }
             }
         }

@@ -21,13 +21,23 @@ inline constexpr double kVsyncMarginMinMs     = 0.10;
 inline constexpr double kVsyncMarginMaxMs     = 12.00;
 inline constexpr double kVsyncMarginDefaultMs = 1.25;
 
+// Custom TPS: 0 = Auto-detect, or manual value in [30.00 .. 10000.00]
+inline constexpr double kCustomTpsAuto       = 0.0;
+inline constexpr double kCustomTpsMinNonZero = 30.0;
+inline constexpr double kCustomTpsMax        = 10000.0;
+inline constexpr double kCustomTpsDefault    = 0.0;
+
+inline constexpr std::array<double, 14> kCustomTpsPresets = {
+    0.0, 60.0, 120.0, 144.0, 185.0, 240.0, 360.0, 370.0, 480.0, 720.0, 960.0, 1440.0, 1850.0, 2400.0
+};
+
 // Android Precision Fix input delivery window (ms)
 inline constexpr double kInputWindowMinMs     = 0.0;
 inline constexpr double kInputWindowMaxMs     = 20.0;
-inline constexpr double kInputWindowDefaultMs = 1.5;
+inline constexpr double kInputWindowDefaultMs = 0.0;
 
 // SensorProbe automatic recommendation bounds (ms)
-inline constexpr double kProbeRecWindowMinMs  = 1.2;
+inline constexpr double kProbeRecWindowMinMs  = 0.0;
 inline constexpr double kProbeRecWindowMaxMs  = 18.0;
 inline constexpr double kProbeMinDeltaMs      = 0.08;
 inline constexpr double kProbeMaxDeltaMs      = 25.0;
@@ -109,6 +119,17 @@ inline bool isValidWaveCycles(int64_t cycles) {
 
 inline int clampWaveCycles(int64_t cycles) {
     return static_cast<int>(std::clamp<int64_t>(cycles, kWaveCyclesMin, kWaveCyclesMax));
+}
+
+inline bool isValidCustomTps(double tps) {
+    if (!std::isfinite(tps)) return false;
+    return (std::abs(tps) < 1e-6) || (tps >= kCustomTpsMinNonZero && tps <= kCustomTpsMax);
+}
+
+inline double clampCustomTps(double tps) {
+    if (!std::isfinite(tps) || tps <= 0.0) return kCustomTpsAuto;
+    double rounded = std::round(tps * 100.0) / 100.0;
+    return std::clamp(rounded, kCustomTpsMinNonZero, kCustomTpsMax);
 }
 
 } // namespace bmi::limits

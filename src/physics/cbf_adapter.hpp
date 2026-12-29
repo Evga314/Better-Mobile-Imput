@@ -5,6 +5,7 @@
 #include <deque>
 #include <vector>
 
+class GJBaseGameLayer;
 class GJEffectManager;
 
 namespace bmi::physics::cbf_adapter {
@@ -27,9 +28,11 @@ void init();
 void syncSettingsFromConfig();
 
 // Minimal hooks called from third_party/cbf_upstream/main.cpp
+void onSchedulerUpdate(double rawDt);
+void onGameUpdate(GJBaseGameLayer* gbl, double rawUpdateDt);
 void onFrameStart(bool skipped);
 void onLevelReset();
-void onCalculateSteps(PlayLayer* pl, double modifiedDelta, float timewarp, bool cbfDisabled);
+void onCalculateSteps(PlayLayer* pl, double rawGameDelta, double modifiedDelta, float timewarp, bool cbfDisabled);
 void onProcessCommands();
 int  calculateVanillaStepCount(double delta, float timewarp, bool forceVanilla);
 

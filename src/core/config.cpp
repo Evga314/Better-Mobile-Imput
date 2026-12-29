@@ -55,6 +55,7 @@ void Config::loadAndListen() {
     precisionFix.store(mod->getSettingValue<bool>("precision-fix"), std::memory_order_relaxed);
     inputWindowMs.store(limits::clampInputWindowMs(mod->getSettingValue<double>("input-window-ms")), std::memory_order_relaxed);
     customTpsSupport.store(mod->getSettingValue<bool>("custom-tps-support"), std::memory_order_relaxed);
+    customTpsValue.store(limits::clampCustomTps(mod->getSettingValue<double>("custom-tps-value")), std::memory_order_relaxed);
     midStepSpawnSync.store(mod->getSettingValue<bool>("midstep-spawn-sync"), std::memory_order_relaxed);
 
     debugLog.store(mod->getSettingValue<bool>("debug-logging"), std::memory_order_relaxed);
@@ -141,6 +142,11 @@ void Config::loadAndListen() {
         c.customTpsSupport.store(v, std::memory_order_relaxed);
         c.notifyGroup(SettingGroup::Physics);
     });
+    listenForSettingChanges<double>("custom-tps-value", [](double v) {
+        auto& c = Config::get();
+        c.customTpsValue.store(limits::clampCustomTps(v), std::memory_order_relaxed);
+        c.notifyGroup(SettingGroup::Physics);
+    });
     listenForSettingChanges<bool>("midstep-spawn-sync", [](bool v) {
         auto& c = Config::get();
         c.midStepSpawnSync.store(v, std::memory_order_relaxed);
@@ -171,6 +177,7 @@ std::string Config::formatSummary() const {
         << ", precisionFix=" << (precisionFix.load() ? "ON" : "OFF")
         << ", inputWin=" << inputWindowMs.load() << "ms"
         << ", customTps=" << (customTpsSupport.load() ? "ON" : "OFF")
+        << ", manualTps=" << customTpsValue.load()
         << ", spawnSync=" << (midStepSpawnSync.load() ? "ON" : "OFF") << "\n";
     oss << "  Diag    : debugLog=" << (debugLog.load() ? "ON" : "OFF") << "\n";
     return oss.str();

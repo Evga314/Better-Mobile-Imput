@@ -54,6 +54,14 @@ void syncSettingsFromConfig() {
     }
 }
 
+void onSchedulerUpdate(double rawDt) {
+    AndroidSimClock::get().onSchedulerUpdate(rawDt);
+}
+
+void onGameUpdate(GJBaseGameLayer* gbl, double rawUpdateDt) {
+    AndroidSimClock::get().onGameUpdate(gbl, rawUpdateDt);
+}
+
 void onFrameStart(bool skipped) {
     bmi::bench::TraceCollector::get().poll();
     if (g_frameStartHook) {
@@ -61,6 +69,7 @@ void onFrameStart(bool skipped) {
     }
     if (skipped) {
         MidStepSpawnSync::get().clear();
+        AndroidSimClock::get().reset();
         CustomTpsTracker::get().reset(false);
     }
 }
@@ -72,8 +81,9 @@ void onLevelReset() {
     bmi::bench::TraceCollector::get().onReset();
 }
 
-void onCalculateSteps(PlayLayer* pl, double modifiedDelta, float timewarp, bool cbfDisabled) {
+void onCalculateSteps(PlayLayer* pl, double rawGameDelta, double modifiedDelta, float timewarp, bool cbfDisabled) {
     CustomTpsTracker::get().onFrame(pl, modifiedDelta, timewarp, cbfDisabled);
+    AndroidSimClock::get().onGetModifiedDelta(pl, rawGameDelta, modifiedDelta, timewarp, cbfDisabled);
 }
 
 void onProcessCommands() {

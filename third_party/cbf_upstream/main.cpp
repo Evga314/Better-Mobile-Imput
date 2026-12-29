@@ -248,7 +248,14 @@ void onFrameStart() {
 
 #include <Geode/modify/CCScheduler.hpp>
 class $modify(CCScheduler) {
+    static void onModify(auto& self) {
+        (void) self.setHookPriority("CCScheduler::update", Priority::First);
+    }
+
     void update(float dt) {
+#if defined(GEODE_IS_ANDROID) && defined(BMI_EMBEDDED_CBF)
+        bmi::physics::cbf_adapter::onSchedulerUpdate(dt);
+#endif
         onFrameStart();
         CCScheduler::update(dt);
     }
@@ -261,14 +268,15 @@ class $modify(GJBaseGameLayer) {
     static void onModify(auto& self) {
         (void) self.setHookPriority("GJBaseGameLayer::handleButton", Priority::VeryEarly);
         (void) self.setHookPriority("GJBaseGameLayer::getModifiedDelta", Priority::VeryEarly);
+        (void) self.setHookPriority("GJBaseGameLayer::update", Priority::First);
     }
 
-    double calculateSteps(float modifiedDelta) {
+    double calculateSteps(float modifiedDelta, float rawGameDelta = 0.0f) {
         PlayLayer* pl = PlayLayer::get();
         if (pl) {
             const float timewarp = pl->m_gameState.m_timeWarp;
 #if defined(GEODE_IS_ANDROID) && defined(BMI_EMBEDDED_CBF)
-            bmi::physics::cbf_adapter::onCalculateSteps(pl, modifiedDelta, timewarp, softToggle);
+            bmi::physics::cbf_adapter::onCalculateSteps(pl, rawGameDelta, modifiedDelta, timewarp, softToggle);
 #endif
             if (physicsBypass) {
                 if (softToggle) modifiedDelta = CCDirector::sharedDirector()->getActualDeltaTime() * timewarp;
@@ -303,8 +311,15 @@ class $modify(GJBaseGameLayer) {
         GJBaseGameLayer::processCommands(p0, p1, p2);
     }
 
+    void update(float dt) {
+#if defined(GEODE_IS_ANDROID) && defined(BMI_EMBEDDED_CBF)
+        bmi::physics::cbf_adapter::onGameUpdate(this, dt);
+#endif
+        GJBaseGameLayer::update(dt);
+    }
+
     double getModifiedDelta(float delta) {
-        return calculateSteps(GJBaseGameLayer::getModifiedDelta(delta));
+        return calculateSteps(GJBaseGameLayer::getModifiedDelta(delta), delta);
     }
 };
 
