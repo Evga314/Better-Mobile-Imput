@@ -3,7 +3,7 @@
 Low-latency Android touch pipeline, hardware-anchored frame pacing, built-in precision tests, and an Android-tuned Click Between Frames engine - **no root required**.
 
 > **Platform & Compatibility**
-> - **Public Beta (`v0.3.0-beta.1`):** actively tested and refined. If you hit a bug on your device, export a diagnostic report from the **Tests** tab and open an issue on GitHub.
+> - **Public Beta (`v0.3.0-beta.2`):** actively tested and refined. If you hit a bug on your device, export a diagnostic report from the **Tests** tab and open an issue on [GitHub](https://github.com/Evga314/Better-Mobile-Input/issues).
 > - **Android only** (no iOS, Windows, or macOS support).
 > - **Incompatible** with standalone **Click Between Frames** (`syzzi.click_between_frames`) and **CBF Lite** (`zmx.cbf-lite`), because an Android-patched CBF engine is already integrated.
 > - **100% Vanilla option:** turn CBF **OFF** at any time to keep only BMI's touch and display optimizations with pure vanilla physics and no CBF watermark.
@@ -59,13 +59,13 @@ All three runs received identical `37.3 / 37.3 ms` clicks (`108 cycles / 216 edg
 
 - **~18.5x tighter click timing (`p95`)** and **~20x smaller wave drift span** than Stock CBF on Android.
 - **-23.5 ms display pipeline latency** and **more than 2x lower total Touch -> Display latency** (`~18.85 ms` vs `~39.80 ms`) completely without root.
-- Visual wave comparison screenshots and full methodology are available in the repository (`docs/BENCHMARKS.md`).
+- Source code, wave comparison screenshots, and full methodology: [github.com/Evga314/Better-Mobile-Input](https://github.com/Evga314/Better-Mobile-Input).
 
 ---
 
 ## Optional (Root / Advanced)
 
-Better Mobile Input works completely **without root**. If your device is rooted with **KernelSU** and you want to reduce visual display latency even further, you can pair BMI with my companion module **SF Latency Tuner** for safely lowering SurfaceFlinger phase offsets - see [github.com/Evga314](https://github.com/Evga314) *(open-source release coming soon in this profile)*.
+Better Mobile Input works completely **without root**. If your device is rooted with **KernelSU** or **APatch** and you want to reduce visual display latency even further, you can pair BMI with my open-source companion module **[SF Latency Tuner](https://github.com/Evga314/sf-latency-tuner)** for safely lowering SurfaceFlinger phase offsets.
 
 ---
 

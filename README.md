@@ -6,7 +6,7 @@ A Geode mod for **Geometry Dash on Android** that enchance input stability, redu
 
 **Android only. No root required.**
 
-> **Status — Public Beta (`v0.3.0-beta.1`):** Core features are working and benchmarked, but more device testing and polish are still in progress. Bug reports and device feedback are very welcome — open a GitHub Issue and attach the `.txt` report exported from the **Tests** tab!
+> **Status — Public Beta (`v0.3.0-beta.2`):** Core features are working and benchmarked, but more device testing and polish are still in progress. Bug reports and device feedback are very welcome — open a [GitHub Issue](https://github.com/Evga314/Better-Mobile-Input/issues) and attach the `.txt` report exported from the **Tests** tab!
 
 > **Compatibility:** Incompatible with standalone **Click Between Frames** (`syzzi.click_between_frames`) and **CBF Lite** (`zmx.cbf-lite`), because an Android-patched CBF engine is built in. You can disable CBF at any time in the BMI menu for 100% vanilla physics with no CBF watermark.
 
@@ -50,7 +50,7 @@ Full methodology, raw numbers, and wave screenshots are documented in [`docs/BEN
 ├── docs/ARCHITECTURE.md  # System architecture, threads, DEX bridge & SimClock (EN / RU)
 ├── docs/BENCHMARKS.md    # Full benchmark methodology & comparison data (EN / RU)
 ├── about.md              # Geode Index mod description
-└── mod.json              # Geode manifest (v0.3.0-beta.1, Geode 6.2.0, GD 2.2091)
+└── mod.json              # Geode manifest (v0.3.0-beta.2, Geode 6.2.0, GD 2.2091)
 ```
 
 ---
@@ -115,9 +115,9 @@ Only needed if you modify `java/evga314/bmi/BmiTouchBridge.java` (or want to ind
 *(On Windows, run this via Git Bash or WSL.)*
 ---
 
-## Optional Companion (Root / KernelSU)
+## Optional Companion (Root / KernelSU / APatch)
 
-BMI itself requires **no root**. For rooted Android devices using **KernelSU**, you can pair it with my companion module **SF Latency Tuner** to safely lower SurfaceFlinger phase offsets for even faster display response — see [github.com/Evga314](https://github.com/Evga314) *(open-source release coming soon in this profile)*.
+BMI itself requires **no root**. For rooted Android devices using **KernelSU** or **APatch**, you can pair it with my open-source companion module **[SF Latency Tuner](https://github.com/Evga314/sf-latency-tuner)** to safely lower SurfaceFlinger phase offsets for even faster display response.
 
 ---
 
