@@ -252,7 +252,7 @@ public final class BmiTouchBridge implements View.OnTouchListener {
         });
     }
 
-    // Opens native Android Share Sheet (Intent.ACTION_SEND, text/plain) on UI thread (API 23-36, zero permissions)
+    // Opens native Android Share Sheet (Intent.ACTION_SEND, text/plain) on UI thread (API 23-36, zero permissions) 
     public static boolean shareText(final Activity activity, final String title, final String text) {
         if (activity == null || text == null) return false;
         activity.runOnUiThread(new Runnable() {
