@@ -23,7 +23,8 @@ std::atomic<int64_t>          g_lastSyncEndNs{0};
 std::atomic<bool>             g_postSwapActive{false};
 std::atomic<bool>             g_postSwapAttempted{false};
 
-bool isAddressWritable(uintptr_t addr, size_t len) {
+bool hasMemoryPerms(uintptr_t addr, size_t len, bool needWrite, bool needExec) {
+    if (addr == 0 || len == 0 || addr + len < addr) return false;
     FILE* f = std::fopen("/proc/self/maps", "r");
     if (!f) return false;
     char line[512];
@@ -33,7 +34,10 @@ bool isAddressWritable(uintptr_t addr, size_t len) {
         char perms[8] = {};
         if (std::sscanf(line, "%llx-%llx %7s", &start, &end, perms) == 3) {
             if (addr >= static_cast<uintptr_t>(start) && addr + len <= static_cast<uintptr_t>(end)) {
-                ok = (perms[0] == 'r' && perms[1] == 'w');
+                bool rOk = (perms[0] == 'r');
+                bool wOk = !needWrite || (perms[1] == 'w');
+                bool xOk = !needExec  || (perms[2] == 'x');
+                ok = rOk && wOk && xOk;
                 break;
             }
         }
@@ -56,42 +60,78 @@ FnSwapBuffers* findEglSwapDispatchSlot(void* swapBuffersAddr) {
         uint32_t  insn = code[i];
         uintptr_t pc   = reinterpret_cast<uintptr_t>(code + i);
 
-        if (insn == 0xD65F03C0u) break;
+        // Stop on RET or unconditional B
+        if (insn == 0xD65F03C0u || (insn & 0xFC000000u) == 0x14000000u) break;
 
         if ((insn & 0x9F000000u) == 0x90000000u) {
+            // ADRP Xd, #page
             uint32_t rd    = insn & 0x1Fu;
             uint32_t immlo = (insn >> 29) & 0x3u;
             uint32_t immhi = (insn >> 5) & 0x7FFFFu;
             int64_t  imm   = static_cast<int64_t>((immhi << 2) | immlo);
             if (imm & (1LL << 20)) imm -= (1LL << 21);
-            regBase[rd] = static_cast<uintptr_t>(static_cast<int64_t>(pc & ~0xFFFULL) + (imm << 12));
-            hasBase[rd] = true;
-            hasSlot[rd] = false;
+            if (rd != 31) {
+                regBase[rd] = static_cast<uintptr_t>(static_cast<int64_t>(pc & ~0xFFFULL) + (imm << 12));
+                hasBase[rd] = true;
+                hasSlot[rd] = false;
+            }
         } else if ((insn & 0xFFC00000u) == 0x91000000u) {
+            // ADD Xd, Xn, #imm12
             uint32_t rd    = insn & 0x1Fu;
             uint32_t rn    = (insn >> 5) & 0x1Fu;
             uint32_t imm12 = (insn >> 10) & 0xFFFu;
-            if (rn != 31 && hasBase[rn]) {
-                regBase[rd] = regBase[rn] + imm12;
-                hasBase[rd] = true;
-                hasSlot[rd] = false;
-            } else {
-                hasBase[rd] = false;
-                hasSlot[rd] = false;
+            if (rd != 31) {
+                if (rn != 31 && hasBase[rn]) {
+                    regBase[rd] = regBase[rn] + imm12;
+                    hasBase[rd] = true;
+                    hasSlot[rd] = false;
+                } else {
+                    hasBase[rd] = false;
+                    hasSlot[rd] = false;
+                }
+            }
+        } else if ((insn & 0xFFE0FFE0u) == 0xAA0003E0u) {
+            // MOV Xd, Xm (ORR Xd, XZR, Xm)
+            uint32_t rd = insn & 0x1Fu;
+            uint32_t rm = (insn >> 16) & 0x1Fu;
+            if (rd != 31) {
+                if (rm != 31) {
+                    regBase[rd] = regBase[rm];
+                    hasBase[rd] = hasBase[rm];
+                    regSlot[rd] = regSlot[rm];
+                    hasSlot[rd] = hasSlot[rm];
+                } else {
+                    hasBase[rd] = false;
+                    hasSlot[rd] = false;
+                }
             }
         } else if ((insn & 0xFFC00000u) == 0xF9400000u) {
+            // LDR Xt, [Xn, #imm12*8] - read rn before invalidating rt (handles rt == rn)
             uint32_t rt    = insn & 0x1Fu;
             uint32_t rn    = (insn >> 5) & 0x1Fu;
             uint32_t imm12 = (insn >> 10) & 0xFFFu;
-            if (rn != 31 && hasBase[rn]) {
-                regSlot[rt] = regBase[rn] + static_cast<uintptr_t>(imm12) * 8u;
-                hasSlot[rt] = true;
-            } else {
-                hasSlot[rt] = false;
+            bool     baseOk  = (rn != 31 && hasBase[rn]);
+            uintptr_t baseVal = baseOk ? regBase[rn] : 0;
+            if (rt != 31) {
+                hasBase[rt] = false;
+                if (baseOk) {
+                    regSlot[rt] = baseVal + static_cast<uintptr_t>(imm12) * 8u;
+                    hasSlot[rt] = true;
+                } else {
+                    hasSlot[rt] = false;
+                }
             }
-        } else if ((insn & 0xFFFFFC1Fu) == 0xD63F0000u) {
+        } else if ((insn & 0xFFC00000u) == 0xB9400000u || (insn & 0x7F800000u) == 0x52800000u) {
+            // 32-bit LDR Wt or MOVZ clears any tracked pointer in destination register
+            uint32_t rd = insn & 0x1Fu;
+            if (rd != 31) {
+                hasBase[rd] = false;
+                hasSlot[rd] = false;
+            }
+        } else if ((insn & 0xFFDFFC1Fu) == 0xD61F0000u) {
+            // BR Xn (0xD61F0000) or BLR Xn (0xD63F0000)
             uint32_t rn = (insn >> 5) & 0x1Fu;
-            if (hasSlot[rn] && (regSlot[rn] & 7u) == 0) {
+            if (rn != 31 && hasSlot[rn] && (regSlot[rn] & 7u) == 0) {
                 return reinterpret_cast<FnSwapBuffers*>(regSlot[rn]);
             }
         }
@@ -204,7 +244,7 @@ void tryInstallPostSwapHook() {
     }
 
     uintptr_t slotAddr = reinterpret_cast<uintptr_t>(slot);
-    if (!isAddressWritable(slotAddr, sizeof(FnSwapBuffers))) {
+    if (!hasMemoryPerms(slotAddr, sizeof(FnSwapBuffers), true, false)) {
         status.setBoth(bmi::core::SubsystemId::PostSwapHook,
             bmi::core::Capability::Limited, "EGL dispatch slot read-only; fallback to pre-drawScene pacing",
             bmi::core::RuntimeState::Active, "Pre-drawScene fallback");
@@ -215,6 +255,12 @@ void tryInstallPostSwapHook() {
     if (!orig || orig == &hookedEglSwapBuffersImpl) {
         status.setBoth(bmi::core::SubsystemId::PostSwapHook,
             bmi::core::Capability::Limited, "EGL dispatch slot null/already hooked; fallback to pre-drawScene pacing",
+            bmi::core::RuntimeState::Active, "Pre-drawScene fallback");
+        return;
+    }
+    if (!hasMemoryPerms(reinterpret_cast<uintptr_t>(orig), sizeof(uint32_t), false, true)) {
+        status.setBoth(bmi::core::SubsystemId::PostSwapHook,
+            bmi::core::Capability::Limited, "EGL dispatch target non-executable; fallback to pre-drawScene pacing",
             bmi::core::RuntimeState::Active, "Pre-drawScene fallback");
         return;
     }

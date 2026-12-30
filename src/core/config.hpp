@@ -1,5 +1,6 @@
 #pragma once
 #include "limits.hpp"
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <functional>
@@ -40,6 +41,9 @@ public:
     std::atomic<bool>    vsyncAnchor{true};
     std::atomic<double>  vsyncMarginMs{limits::kVsyncMarginDefaultMs};
     std::atomic<bool>    notifyDesync{true};
+    std::atomic<bool>    notifySimResync{true};
+    std::atomic<bool>    notifyTpsMismatch{true};
+    std::atomic<bool>    notifyFallback{true};
     std::atomic<bool>    adpfHint{false};
 
     // Physics (Embedded CBF)
@@ -63,9 +67,9 @@ private:
     Config() = default;
     void notifyGroup(SettingGroup group);
 
-    bool m_loaded = false;
+    std::atomic<bool> m_loaded{false};
     mutable std::mutex m_listenerMutex;
-    std::vector<std::function<void()>> m_listeners[static_cast<size_t>(SettingGroup::Count)];
+    std::array<std::vector<std::function<void()>>, static_cast<size_t>(SettingGroup::Count)> m_listeners;
 };
 
 } // namespace bmi::core

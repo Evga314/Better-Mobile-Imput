@@ -35,6 +35,7 @@ void sleepUntilMonotonicNs(int64_t targetNs, int64_t spinMarginNs) {
     int64_t now = nowMonotonicNs();
     if (targetNs <= now) return;
 
+    if (spinMarginNs < 0) spinMarginNs = 0;
     int64_t sleepTarget = targetNs - spinMarginNs;
     if (sleepTarget > now) {
         timespec ts{};

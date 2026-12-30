@@ -168,9 +168,14 @@ DisplayUpdate DisplayMonitor::poll(EGLDisplay dpy, EGLSurface surf, int64_t nowN
     }
 
     // EGL compositor timing did not yield a valid interval -> try one-shot JNI fallback
-    if (m_activePeriodNs <= 0) {
+    // (also re-runs once after surface recreation on non-EGL devices to catch OS Hz changes)
+    if (!m_jniAttempted && (!m_usingEglSource || m_activePeriodNs <= 0)) {
+        int64_t prevPeriod = m_activePeriodNs;
         tryJniFallback();
+        bool changed = (prevPeriod > 0 && m_activePeriodNs > 0 &&
+                        !isWithinTolerance(m_activePeriodNs, prevPeriod, bmi::limits::kDisplayNoiseRatio));
         out.valid          = (m_activePeriodNs > 0);
+        out.modeChanged    = changed;
         out.usingEglSource = m_usingEglSource;
         out.periodNs       = m_activePeriodNs;
         out.hzBucket       = m_activeHz;

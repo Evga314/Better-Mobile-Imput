@@ -53,7 +53,8 @@ public:
     AnchorTelemetry telemetry() const;
 
 private:
-    void disengage(bmi::core::RuntimeState state, std::string reason);
+    void disengage(bmi::core::RuntimeState state, int reasonTag, std::string reason);
+    void setRuntimeOnce(bmi::core::RuntimeState state, int reasonTag, int detailTag, std::string reason);
     void resetPhaseOnly();
 
     static constexpr size_t kRingSize = 16;
@@ -91,7 +92,10 @@ private:
     bool     m_hasRealLatch      = false;
     bool     m_active            = false;
     bool     m_watchdogTripped   = false;
+    bool     m_watchdogWarned    = false;
     bool     m_inActiveLevel     = false;
+    int      m_lastRtReasonTag   = -1;
+    int      m_lastRtDetailTag   = -1;
 };
 
 } // namespace bmi::sync

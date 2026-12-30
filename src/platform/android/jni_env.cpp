@@ -1,4 +1,6 @@
 #include "jni_env.hpp"
+#include <atomic>
+#include <cstdint>
 #include <dlfcn.h>
 
 #if __has_include(<Geode/cocos/platform/android/jni/JniHelper.h>)
@@ -14,8 +16,15 @@
 namespace bmi::platform {
 
 JavaVM* getJavaVM() {
+    static std::atomic<JavaVM*> s_cachedVm{nullptr};
+    if (auto* cached = s_cachedVm.load(std::memory_order_acquire)) {
+        return cached;
+    }
 #if BMI_HAS_JNI_HELPER
-    if (auto* vm = cocos2d::JniHelper::getJavaVM()) return vm;
+    if (auto* vm = cocos2d::JniHelper::getJavaVM()) {
+        s_cachedVm.store(vm, std::memory_order_release);
+        return vm;
+    }
 #endif
     void* art = dlopen("libart.so", RTLD_NOW | RTLD_NOLOAD);
     if (art) {
@@ -23,7 +32,10 @@ JavaVM* getJavaVM() {
         if (auto fn = reinterpret_cast<FnGetVMs>(dlsym(art, "JNI_GetCreatedJavaVMs"))) {
             JavaVM* vms[1] = {nullptr};
             jsize count = 0;
-            if (fn(vms, 1, &count) == JNI_OK && count > 0) return vms[0];
+            if (fn(vms, 1, &count) == JNI_OK && count > 0 && vms[0]) {
+                s_cachedVm.store(vms[0], std::memory_order_release);
+                return vms[0];
+            }
         }
     }
     return nullptr;
@@ -58,6 +70,63 @@ std::string jstringToStdString(JNIEnv* env, jstring jStr) {
         env->ReleaseStringUTFChars(jStr, utf);
     }
     return out;
+}
+
+jstring utf8ToJstring(JNIEnv* env, const std::string& utf8) {
+    if (!env) return nullptr;
+    std::u16string u16;
+    u16.reserve(utf8.size());
+    const size_t len = utf8.size();
+    size_t i = 0;
+    while (i < len) {
+        uint8_t c = static_cast<uint8_t>(utf8[i]);
+        uint32_t cp = 0xFFFD;
+        if (c < 0x80) {
+            cp = c;
+            i += 1;
+        } else if ((c & 0xE0) == 0xC0 && i + 1 < len) {
+            uint8_t c1 = static_cast<uint8_t>(utf8[i + 1]);
+            if ((c1 & 0xC0) == 0x80) {
+                cp = ((c & 0x1Fu) << 6) | (c1 & 0x3Fu);
+                if (cp < 0x80) cp = 0xFFFD;
+                i += 2;
+            } else {
+                i += 1;
+            }
+        } else if ((c & 0xF0) == 0xE0 && i + 2 < len) {
+            uint8_t c1 = static_cast<uint8_t>(utf8[i + 1]);
+            uint8_t c2 = static_cast<uint8_t>(utf8[i + 2]);
+            if ((c1 & 0xC0) == 0x80 && (c2 & 0xC0) == 0x80) {
+                cp = ((c & 0x0Fu) << 12) | ((c1 & 0x3Fu) << 6) | (c2 & 0x3Fu);
+                if (cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF)) cp = 0xFFFD;
+                i += 3;
+            } else {
+                i += 1;
+            }
+        } else if ((c & 0xF8) == 0xF0 && i + 3 < len) {
+            uint8_t c1 = static_cast<uint8_t>(utf8[i + 1]);
+            uint8_t c2 = static_cast<uint8_t>(utf8[i + 2]);
+            uint8_t c3 = static_cast<uint8_t>(utf8[i + 3]);
+            if ((c1 & 0xC0) == 0x80 && (c2 & 0xC0) == 0x80 && (c3 & 0xC0) == 0x80) {
+                cp = ((c & 0x07u) << 18) | ((c1 & 0x3Fu) << 12) | ((c2 & 0x3Fu) << 6) | (c3 & 0x3Fu);
+                if (cp < 0x10000 || cp > 0x10FFFF) cp = 0xFFFD;
+                i += 4;
+            } else {
+                i += 1;
+            }
+        } else {
+            i += 1;
+        }
+
+        if (cp <= 0xFFFF) {
+            u16.push_back(static_cast<char16_t>(cp));
+        } else {
+            cp -= 0x10000;
+            u16.push_back(static_cast<char16_t>(0xD800 + (cp >> 10)));
+            u16.push_back(static_cast<char16_t>(0xDC00 + (cp & 0x3FF)));
+        }
+    }
+    return env->NewString(reinterpret_cast<const jchar*>(u16.data()), static_cast<jsize>(u16.size()));
 }
 
 std::string consumeJniException(JNIEnv* env) {

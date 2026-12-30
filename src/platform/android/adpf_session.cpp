@@ -1,4 +1,5 @@
 #include "adpf_session.hpp"
+#include "../../core/clock.hpp"
 #include "../../core/config.hpp"
 #include "../../core/status.hpp"
 #include <Geode/Geode.hpp>
@@ -72,9 +73,12 @@ void AdpfSession::closeIfOpen(const char* offReason) {
         m_session      = nullptr;
         m_sessionTid   = 0;
         m_lastTargetNs = 0;
+        m_lastReportNs = 0;
+        m_reportErrCnt = 0;
         geode::log::info("BMI: ADPF performance hint session closed");
     }
-    if (m_available) {
+    if (m_available && m_lastRtTag != 0) {
+        m_lastRtTag = 0;
         bmi::core::StatusRegistry::get().setRuntime(
             bmi::core::SubsystemId::AdpfHint,
             bmi::core::RuntimeState::Off,
@@ -83,7 +87,7 @@ void AdpfSession::closeIfOpen(const char* offReason) {
     }
 }
 
-void AdpfSession::update(int64_t targetNs, int64_t actualWorkNs) {
+void AdpfSession::update(int64_t targetNs, int64_t actualWorkNs, bool uncappedFps) {
     if (!bmi::core::Config::get().adpfHint.load(std::memory_order_relaxed)) {
         closeIfOpen("Disabled by user");
         return;
@@ -92,12 +96,37 @@ void AdpfSession::update(int64_t targetNs, int64_t actualWorkNs) {
     ensureApi();
     if (!m_available) return;
 
+    // When running completely uncapped (Disable VSync ON + FPS Limiter OFF), reporting sub-ms
+    // work against the display period tells PowerHAL to downclock CPU and spams Binder IPC.
+    if (uncappedFps) {
+        if (m_session && m_closeSession) {
+            m_closeSession(m_session);
+            m_session      = nullptr;
+            m_sessionTid   = 0;
+            m_lastTargetNs = 0;
+            m_lastReportNs = 0;
+            m_reportErrCnt = 0;
+        }
+        if (m_lastRtTag != 3) {
+            m_lastRtTag = 3;
+            bmi::core::StatusRegistry::get().setRuntime(
+                bmi::core::SubsystemId::AdpfHint,
+                bmi::core::RuntimeState::Paused,
+                "Paused: uncapped FPS (limiter OFF)"
+            );
+        }
+        return;
+    }
+
     if (targetNs <= 0) {
-        bmi::core::StatusRegistry::get().setRuntime(
-            bmi::core::SubsystemId::AdpfHint,
-            bmi::core::RuntimeState::Paused,
-            "Waiting for active target frame period"
-        );
+        if (m_lastRtTag != 2) {
+            m_lastRtTag = 2;
+            bmi::core::StatusRegistry::get().setRuntime(
+                bmi::core::SubsystemId::AdpfHint,
+                bmi::core::RuntimeState::Paused,
+                "Waiting for active target frame period"
+            );
+        }
         return;
     }
 
@@ -108,12 +137,15 @@ void AdpfSession::update(int64_t targetNs, int64_t actualWorkNs) {
         m_session      = nullptr;
         m_sessionTid   = 0;
         m_lastTargetNs = 0;
+        m_lastReportNs = 0;
+        m_reportErrCnt = 0;
     }
 
     if (!m_session) {
         APerformanceHintManager* mgr = m_getManager();
         if (!mgr) {
             m_available = false;
+            m_lastRtTag = -1;
             bmi::core::StatusRegistry::get().setBoth(
                 bmi::core::SubsystemId::AdpfHint,
                 bmi::core::Capability::Unsupported, "PowerHAL returned null APerformanceHintManager",
@@ -124,6 +156,7 @@ void AdpfSession::update(int64_t targetNs, int64_t actualWorkNs) {
         m_session = m_createSession(mgr, &tid, 1, targetNs);
         if (!m_session) {
             m_available = false;
+            m_lastRtTag = -1;
             bmi::core::StatusRegistry::get().setBoth(
                 bmi::core::SubsystemId::AdpfHint,
                 bmi::core::Capability::Unsupported, "APerformanceHint_createSession failed",
@@ -133,18 +166,49 @@ void AdpfSession::update(int64_t targetNs, int64_t actualWorkNs) {
         }
         m_sessionTid   = tid;
         m_lastTargetNs = targetNs;
-        bmi::core::StatusRegistry::get().setRuntime(
-            bmi::core::SubsystemId::AdpfHint,
-            bmi::core::RuntimeState::Active,
-            "ADPF session active on GLThread"
-        );
+        m_lastReportNs = 0;
+        m_reportErrCnt = 0;
+        if (m_lastRtTag != 1) {
+            m_lastRtTag = 1;
+            bmi::core::StatusRegistry::get().setRuntime(
+                bmi::core::SubsystemId::AdpfHint,
+                bmi::core::RuntimeState::Active,
+                "ADPF session active on GLThread"
+            );
+        }
     } else if (m_updateTarget && std::llabs(targetNs - m_lastTargetNs) > 50'000LL) {
         m_updateTarget(m_session, targetNs);
         m_lastTargetNs = targetNs;
     }
 
+    // Cap Binder IPC report frequency to <= 500 Hz (every >= 2 ms) while keeping every frame
+    // reported on <= 500 Hz displays/caps.
+    const int64_t nowNs = bmi::clock::nowMonotonicNs();
+    if (m_lastReportNs > 0 && (nowNs - m_lastReportNs) < 2'000'000LL) {
+        return;
+    }
+    m_lastReportNs = nowNs;
+
     int64_t clampedWork = std::clamp<int64_t>(actualWorkNs, 100'000LL, 50'000'000LL);
-    m_reportActual(m_session, clampedWork);
+    int rc = m_reportActual(m_session, clampedWork);
+    if (rc != 0) {
+        if (++m_reportErrCnt >= 5) {
+            if (m_closeSession) m_closeSession(m_session);
+            m_session      = nullptr;
+            m_sessionTid   = 0;
+            m_lastTargetNs = 0;
+            m_available    = false;
+            m_lastRtTag    = -1;
+            geode::log::warn("BMI: ADPF reportActualWorkDuration failed repeatedly (rc={}); disabling ADPF", rc);
+            bmi::core::StatusRegistry::get().setBoth(
+                bmi::core::SubsystemId::AdpfHint,
+                bmi::core::Capability::Unsupported, "PowerHAL rejected ADPF work duration reports",
+                bmi::core::RuntimeState::Off, "Unavailable"
+            );
+        }
+    } else {
+        m_reportErrCnt = 0;
+    }
 }
 
 } // namespace bmi::platform

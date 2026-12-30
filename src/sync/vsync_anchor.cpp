@@ -31,15 +31,26 @@ void VsyncAnchor::resetPhaseOnly() {
     m_hasRealLatch      = false;
 }
 
-void VsyncAnchor::disengage(bmi::core::RuntimeState state, std::string reason) {
-    m_active = false;
+void VsyncAnchor::setRuntimeOnce(bmi::core::RuntimeState state, int reasonTag, int detailTag, std::string reason) {
+    if (m_lastRtReasonTag == reasonTag && m_lastRtDetailTag == detailTag) return;
+    m_lastRtReasonTag = reasonTag;
+    m_lastRtDetailTag = detailTag;
+    bmi::core::StatusRegistry::get().setRuntime(
+        bmi::core::SubsystemId::VsyncAnchor,
+        state,
+        std::move(reason)
+    );
+}
+
+void VsyncAnchor::disengage(bmi::core::RuntimeState state, int reasonTag, std::string reason) {
+    m_active    = false;
+    m_emaWorkMs = 1.20;
+    if (!m_everGotTimestamp) {
+        m_firstProbeNs = 0;
+    }
     resetPhaseOnly();
     if (!m_watchdogTripped) {
-        bmi::core::StatusRegistry::get().setRuntime(
-            bmi::core::SubsystemId::VsyncAnchor,
-            state,
-            std::move(reason)
-        );
+        setRuntimeOnce(state, reasonTag, 0, std::move(reason));
     }
 }
 
@@ -49,10 +60,15 @@ void VsyncAnchor::onSurfaceChanged() {
     m_hwPeriodNs        = 0;
     m_currentHz         = 0;
     m_firstProbeNs      = 0;
+    m_emaWorkMs         = 1.20;
+    m_lastA2pMs         = 0.0;
+    m_lastL2pMs         = 0.0;
     m_enabledOnSurf     = false;
     m_everGotTimestamp  = false;
     m_active            = false;
     m_watchdogTripped   = false;
+    m_lastRtReasonTag   = -1;
+    m_lastRtDetailTag   = -1;
     resetPhaseOnly();
 }
 
@@ -61,10 +77,13 @@ void VsyncAnchor::onTimerReset() {
 }
 
 void VsyncAnchor::onDisplayModeChanged(int64_t newPeriodNs, int newHz, int64_t deadlineHintNs) {
-    m_hwPeriodNs = newPeriodNs;
-    m_currentHz  = newHz;
+    m_hwPeriodNs      = newPeriodNs;
+    m_currentHz       = newHz;
+    m_emaWorkMs       = 1.20;
+    m_lastRtReasonTag = -1;
+    m_lastRtDetailTag = -1;
     resetPhaseOnly();
-    m_anchorLatchNs = (deadlineHintNs > 0) ? deadlineHintNs : 0;
+    m_anchorLatchNs   = (deadlineHintNs > 0) ? deadlineHintNs : 0;
 }
 
 int VsyncAnchor::updatePlayLayerActivity(bool nowInActiveLevel) {
@@ -112,31 +131,48 @@ void VsyncAnchor::updateBeforeSwap(
     }
 
     if (!cfg.enableFpsLimit.load(std::memory_order_relaxed)) {
-        disengage(bmi::core::RuntimeState::Off, "Post-Swap FPS Limiter is OFF");
+        if (m_active || m_lastRtReasonTag != 10) {
+            disengage(bmi::core::RuntimeState::Off, 10, "Post-Swap FPS Limiter is OFF");
+        }
         return;
     }
     if (!cfg.vsyncAnchor.load(std::memory_order_relaxed)) {
-        disengage(bmi::core::RuntimeState::Off, "Disabled by user");
+        if (m_active || m_lastRtReasonTag != 11) {
+            disengage(bmi::core::RuntimeState::Off, 11, "Disabled by user");
+        }
         return;
     }
     if (!cfg.disableVsync.load(std::memory_order_relaxed)) {
-        disengage(bmi::core::RuntimeState::Paused, "Paused: Disable VSync is OFF");
+        if (m_active || m_lastRtReasonTag != 12) {
+            disengage(bmi::core::RuntimeState::Paused, 12, "Paused: Disable VSync is OFF");
+        }
         return;
     }
     if (m_hwPeriodNs <= 0) {
-        disengage(bmi::core::RuntimeState::Recovering, "Waiting for display refresh period");
+        if (m_active || m_lastRtReasonTag != 13) {
+            disengage(bmi::core::RuntimeState::Recovering, 13, "Waiting for display refresh period");
+        }
         return;
     }
 
     int64_t fps = cfg.targetFps.load(std::memory_order_relaxed);
     if (fps > 0) {
-        int64_t targetPeriodNs = 1'000'000'000LL / fps;
+        int64_t targetPeriodNs = static_cast<int64_t>(std::llround(1e9 / static_cast<double>(fps)));
         int64_t diffNs = std::llabs(m_hwPeriodNs - targetPeriodNs);
         if (diffNs > (m_hwPeriodNs / 20)) {
-            disengage(
-                bmi::core::RuntimeState::Paused,
-                "Paused: Target FPS (" + std::to_string(fps) + ") != display (" + std::to_string(m_currentHz) + " Hz)"
-            );
+            int detailKey = static_cast<int>((fps << 12) ^ m_currentHz);
+            if (m_active || m_lastRtReasonTag != 14 || m_lastRtDetailTag != detailKey) {
+                m_active    = false;
+                m_emaWorkMs = 1.20;
+                if (!m_everGotTimestamp) m_firstProbeNs = 0;
+                resetPhaseOnly();
+                if (!m_watchdogTripped) {
+                    setRuntimeOnce(
+                        bmi::core::RuntimeState::Paused, 14, detailKey,
+                        "Paused: Target FPS (" + std::to_string(fps) + ") != display (" + std::to_string(m_currentHz) + " Hz)"
+                    );
+                }
+            }
             return;
         }
     }
@@ -159,10 +195,9 @@ void VsyncAnchor::updateBeforeSwap(
     if (m_firstProbeNs == 0) {
         m_firstProbeNs = bmi::clock::nowMonotonicNs();
     }
-    if (!m_hasRealLatch) {
-        status.setRuntime(
-            bmi::core::SubsystemId::VsyncAnchor,
-            bmi::core::RuntimeState::Recovering,
+    if (!m_hasRealLatch && (m_lastRtReasonTag != 20 || m_lastRtDetailTag != m_currentHz)) {
+        setRuntimeOnce(
+            bmi::core::RuntimeState::Recovering, 20, m_currentHz,
             "Acquiring VSync phase (" + std::to_string(m_currentHz) + " Hz)"
         );
     }
@@ -229,16 +264,18 @@ void VsyncAnchor::updateBeforeSwap(
                     bmi::core::RuntimeState::Off,
                     "Using fixed-FPS fallback"
                 );
-                status.pushDeferredWarning(
-                    "BMI: Hardware VSync Anchor disabled (unsupported by GPU driver); using fixed FPS pacer"
-                );
+                if (!m_watchdogWarned) {
+                    m_watchdogWarned = true;
+                    status.pushDeferredWarning(
+                        "BMI: Hardware VSync Anchor disabled (unsupported by GPU driver); using fixed FPS pacer"
+                    );
+                }
             }
         } else if (m_hasRealLatch && m_noTimestampStreak >= 20) {
             // Driver previously worked -> transient freeze/load spike: recover phase without killing capability
             resetPhaseOnly();
-            status.setRuntime(
-                bmi::core::SubsystemId::VsyncAnchor,
-                bmi::core::RuntimeState::Recovering,
+            setRuntimeOnce(
+                bmi::core::RuntimeState::Recovering, 21, 0,
                 "Re-acquiring VSync phase after frame stall"
             );
         }
@@ -254,9 +291,11 @@ void VsyncAnchor::updateBeforeSwap(
 
     // Lock anchor to live SurfaceFlinger hardware latch timestamps (EMA alpha = 0.30)
     if (!m_hasRealLatch || m_anchorLatchNs <= 0) {
-        m_anchorLatchNs  = latchNs;
-        m_hasRealLatch   = true;
-        m_lastPhaseErrMs = 0.0;
+        m_anchorLatchNs   = latchNs;
+        m_hasRealLatch    = true;
+        m_lastPhaseErrMs  = 0.0;
+        m_lastRtReasonTag = 30;
+        m_lastRtDetailTag = m_currentHz;
 
         char rtBuf[96];
         std::snprintf(rtBuf, sizeof(rtBuf), "Locked to %d Hz (%.3f ms)", m_currentHz, periodMs);
@@ -269,10 +308,18 @@ void VsyncAnchor::updateBeforeSwap(
         int64_t kNear = static_cast<int64_t>(std::llround(
             static_cast<double>(latchNs - m_anchorLatchNs) / static_cast<double>(T)
         ));
-        int64_t predLatchNs = m_anchorLatchNs + kNear * T;
-        int64_t phaseErrNs  = latchNs - predLatchNs;
-        m_anchorLatchNs     = predLatchNs + (phaseErrNs * 3) / 10;
-        m_lastPhaseErrMs    = static_cast<double>(phaseErrNs) / 1e6;
+        if (std::llabs(kNear) > 30) {
+            // Long gap (background resume / stall) -> re-lock phase cleanly instead of extrapolating
+            m_anchorLatchNs  = latchNs;
+            m_lastPhaseErrMs = 0.0;
+            m_emaWaitMs      = -1.0;
+            m_prevWaitMs     = -1.0;
+        } else {
+            int64_t predLatchNs = m_anchorLatchNs + kNear * T;
+            int64_t phaseErrNs  = latchNs - predLatchNs;
+            m_anchorLatchNs     = predLatchNs + (phaseErrNs * 3) / 10;
+            m_lastPhaseErrMs    = static_cast<double>(phaseErrNs) / 1e6;
+        }
     }
 
     // End-to-end CPU+GPU work EMA (wake -> rendering complete)
@@ -281,7 +328,9 @@ void VsyncAnchor::updateBeforeSwap(
         workMs = static_cast<double>(acqNs - evalWakeNs) / 1e6;
         if (workMs >= 0.2 && workMs <= periodMs * 2.0) {
             double clampedW = std::min(workMs, periodMs);
-            double alphaW   = (clampedW > m_emaWorkMs) ? 0.25 : 0.10;
+            double alphaW   = (clampedW > m_emaWorkMs)
+                ? 0.25
+                : ((clampedW < periodMs * 0.65) ? 0.15 : 0.10);
             m_emaWorkMs     = m_emaWorkMs * (1.0 - alphaW) + clampedW * alphaW;
         }
     }

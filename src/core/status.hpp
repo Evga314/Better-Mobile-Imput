@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <mutex>
 #include <string>
 
@@ -72,13 +73,14 @@ public:
     std::string consumeDeferredWarning();
 
 private:
-    StatusRegistry() = default;
+    StatusRegistry();
 
     mutable std::mutex m_mutex;
-    std::array<SubsystemStatus, kSubsystemCount> m_entries{};
+    std::array<SubsystemStatus, kSubsystemCount>          m_entries{};
+    std::array<std::atomic<Capability>, kSubsystemCount>  m_capCache{};
     std::atomic<int>      m_apiLevel{0};
     std::atomic<uint64_t> m_revision{0};
-    std::string           m_pendingWarning;
+    std::deque<std::string> m_pendingWarnings;
 };
 
 const char* subsystemName(SubsystemId id);

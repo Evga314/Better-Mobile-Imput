@@ -51,6 +51,7 @@ private:
     int64_t m_preSwapNs        = 0;
     int64_t m_swapNs           = 0;
     int     m_overrunCnt       = 0;
+    int     m_lastPacerRtTag   = -1;
     bool    m_slackDone        = false;
 
     std::atomic<int64_t> m_spinMarginNs{1'000'000LL};

@@ -8,6 +8,12 @@
 
 namespace bmi::core {
 
+StatusRegistry::StatusRegistry() {
+    for (auto& c : m_capCache) {
+        c.store(Capability::Unknown, std::memory_order_relaxed);
+    }
+}
+
 StatusRegistry& StatusRegistry::get() {
     static StatusRegistry inst;
     return inst;
@@ -24,26 +30,29 @@ const char* subsystemName(SubsystemId id) {
         case SubsystemId::TouchBridge:     return "Touch Bridge (MOVE / Probe)";
         case SubsystemId::AdpfHint:        return "Android ADPF Hint";
         case SubsystemId::SpawnSyncHook:   return "Mid-Step Spawn Sync Hook";
-        default:                           return "Unknown";
+        case SubsystemId::Count:           return "Unknown";
     }
+    return "Unknown";
 }
 
 const char* capabilityStr(Capability cap) {
     switch (cap) {
+        case Capability::Unknown:     return "UNKNOWN";
         case Capability::Supported:   return "SUPPORTED";
         case Capability::Limited:     return "LIMITED";
         case Capability::Unsupported: return "UNSUPPORTED";
-        default:                      return "UNKNOWN";
     }
+    return "UNKNOWN";
 }
 
 const char* runtimeStateStr(RuntimeState st) {
     switch (st) {
+        case RuntimeState::Off:        return "OFF";
         case RuntimeState::Active:     return "ACTIVE";
         case RuntimeState::Paused:     return "PAUSED";
         case RuntimeState::Recovering: return "RECOVERING";
-        default:                       return "OFF";
     }
+    return "OFF";
 }
 
 void StatusRegistry::probeDeviceBasics() {
@@ -118,6 +127,7 @@ void StatusRegistry::setCapability(SubsystemId id, Capability cap, std::string d
         if (entry.capability != cap || entry.capDetail != detail) {
             entry.capability = cap;
             entry.capDetail  = detail;
+            m_capCache[idx].store(cap, std::memory_order_release);
             changed = true;
         }
     }
@@ -167,6 +177,7 @@ void StatusRegistry::setBoth(
         if (entry.capability != cap || entry.capDetail != capDetail) {
             entry.capability = cap;
             entry.capDetail  = capDetail;
+            m_capCache[idx].store(cap, std::memory_order_release);
             capChanged = true;
         }
         if (entry.runtime != state || entry.runtimeDetail != runtimeDetail) {
@@ -203,12 +214,16 @@ std::array<SubsystemStatus, kSubsystemCount> StatusRegistry::snapshotAll() const
 }
 
 bool StatusRegistry::isUsable(SubsystemId id) const {
-    auto st = getStatus(id);
-    return st.capability == Capability::Supported || st.capability == Capability::Limited;
+    const auto idx = static_cast<size_t>(id);
+    if (idx >= kSubsystemCount) return false;
+    const Capability cap = m_capCache[idx].load(std::memory_order_acquire);
+    return cap == Capability::Supported || cap == Capability::Limited;
 }
 
 bool StatusRegistry::isFullySupported(SubsystemId id) const {
-    return getStatus(id).capability == Capability::Supported;
+    const auto idx = static_cast<size_t>(id);
+    if (idx >= kSubsystemCount) return false;
+    return m_capCache[idx].load(std::memory_order_acquire) == Capability::Supported;
 }
 
 std::string StatusRegistry::formatSummary() const {
@@ -229,14 +244,21 @@ std::string StatusRegistry::formatSummary() const {
 }
 
 void StatusRegistry::pushDeferredWarning(std::string msg) {
+    if (msg.empty()) return;
     std::lock_guard<std::mutex> lock(m_mutex);
-    m_pendingWarning = std::move(msg);
+    for (const auto& existing : m_pendingWarnings) {
+        if (existing == msg) return;
+    }
+    if (m_pendingWarnings.size() < 8u) {
+        m_pendingWarnings.push_back(std::move(msg));
+    }
 }
 
 std::string StatusRegistry::consumeDeferredWarning() {
     std::lock_guard<std::mutex> lock(m_mutex);
-    std::string out = std::move(m_pendingWarning);
-    m_pendingWarning.clear();
+    if (m_pendingWarnings.empty()) return {};
+    std::string out = std::move(m_pendingWarnings.front());
+    m_pendingWarnings.pop_front();
     return out;
 }
 

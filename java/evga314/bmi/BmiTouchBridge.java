@@ -8,6 +8,7 @@ import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import java.lang.reflect.Field;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 
 public final class BmiTouchBridge implements View.OnTouchListener {
@@ -37,6 +38,7 @@ public final class BmiTouchBridge implements View.OnTouchListener {
 
     private static final BmiTouchBridge sInstance = new BmiTouchBridge();
     private volatile View.OnTouchListener mChainedListener = null;
+    private static WeakReference<View> sAttachedViewRef = null;
 
     private static final Method sGetEventTimeNanos;
     private static final Method sGetHistEventTimeNanos;
@@ -129,6 +131,13 @@ public final class BmiTouchBridge implements View.OnTouchListener {
                 unbufferedAppliedCount = unbufOk;
 
                 try {
+                    View prevView = (sAttachedViewRef != null) ? sAttachedViewRef.get() : null;
+                    if (prevView != surfaceView) {
+                        // New SurfaceView instance (Activity recreation) -> drop any stale listener ref
+                        sInstance.mChainedListener = null;
+                        chainedListenerClass = "";
+                        sAttachedViewRef = new WeakReference<View>(surfaceView);
+                    }
                     View.OnTouchListener prev = inspectExistingListener(surfaceView);
                     if (prev != null && prev != sInstance) {
                         sInstance.mChainedListener = prev;

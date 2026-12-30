@@ -12,7 +12,7 @@ public:
     void probeOnStartup();
 
     // Called from GLThread each frame; automatically opens/updates/closes session based on Config
-    void update(int64_t targetNs, int64_t actualWorkNs);
+    void update(int64_t targetNs, int64_t actualWorkNs, bool uncappedFps = false);
     void closeIfOpen(const char* offReason = "Disabled by user");
 
 private:
@@ -36,9 +36,12 @@ private:
 
     APerformanceHintSession* m_session    = nullptr;
     int32_t                  m_sessionTid = 0;
-    int64_t                  m_lastTargetNs = 0;
-    bool                     m_apiChecked = false;
-    bool                     m_available  = false;
+    int64_t                  m_lastTargetNs  = 0;
+    int64_t                  m_lastReportNs  = 0;
+    int                      m_reportErrCnt  = 0;
+    int                      m_lastRtTag     = -1;
+    bool                     m_apiChecked    = false;
+    bool                     m_available     = false;
 };
 
 } // namespace bmi::platform

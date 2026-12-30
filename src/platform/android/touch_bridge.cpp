@@ -8,12 +8,15 @@
 #include "touch_bridge.hpp"
 #include "jni_env.hpp"
 #include "touch_bridge_dex.hpp"
+#include "../../core/clock.hpp"
 #include "../../core/config.hpp"
 #include "../../core/status.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/binding/FLAlertLayer.hpp>
 #include <Geode/binding/PlayLayer.hpp>
+#include <algorithm>
 #include <atomic>
+#include <optional>
 #include <mutex>
 #include <string>
 
@@ -57,12 +60,19 @@ struct BridgeJniState {
     std::atomic<bool> usesNanos{false};
     std::atomic<bool> attachedOk{false};
 
-    int         loadAttempts     = 0;
-    int         lastSeenSeq      = 0;
-    bool        pendingAsyncPoll = false;
-    bool        lastReqUnbuf     = false;
-    bool        lastViaCocos     = false;
-    std::string lastSurfaceCls;
+    int                 loadAttempts     = 0;
+    int                 expectedSeq      = 0;
+    int                 lastSeenSeq      = 0;
+    int64_t             pollDeadlineNs   = 0;
+    bool                pendingAsyncPoll = false;
+    bool                retryPending     = false;
+    int                 retryAttempts    = 0;
+    int64_t             nextRetryNs      = 0;
+    bool                lastReqUnbuf     = false;
+    bool                lastViaCocos     = false;
+    std::string         lastSurfaceCls;
+    std::optional<bool> lastDropMove;
+    std::optional<bool> lastCfgOn;
 
     // Isolated DEX loading entry point:
     // - Android 8.0+ (API 26+): InMemoryDexClassLoader (zero filesystem writes)
@@ -249,6 +259,18 @@ struct BridgeJniState {
 
 BridgeJniState g_bridge;
 
+bool hasAlertPopup(CCNode* root) {
+    if (!root) return false;
+    if (auto* children = root->getChildren()) {
+        for (unsigned int i = 0; i < children->count(); ++i) {
+            if (typeinfo_cast<FLAlertLayer*>(children->objectAtIndex(i))) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 bool computeShouldDropMove() {
     if (!bmi::core::Config::get().filterMove.load(std::memory_order_relaxed)) return false;
     auto* pl = PlayLayer::get();
@@ -256,13 +278,8 @@ bool computeShouldDropMove() {
     if (pl->m_isPaused || pl->m_hasCompletedLevel || pl->m_isPlatformer) return false;
     auto* scene = CCDirector::get()->getRunningScene();
     if (!scene) return false;
-    if (auto* children = scene->getChildren()) {
-        for (unsigned int i = 0; i < children->count(); ++i) {
-            if (typeinfo_cast<FLAlertLayer*>(children->objectAtIndex(i))) {
-                return false;
-            }
-        }
-    }
+    if (hasAlertPopup(scene)) return false;
+    if (hasAlertPopup(OverlayManager::get())) return false;
     return true;
 }
 
@@ -277,6 +294,10 @@ void TouchBridge::onSurfaceChanged() {
     if (!g_bridge.ready.load(std::memory_order_acquire)) {
         g_bridge.loadAttempts = 0;
     }
+    g_bridge.retryAttempts = 0;
+    g_bridge.retryPending  = false;
+    g_bridge.lastDropMove.reset();
+    g_bridge.lastCfgOn.reset();
 }
 
 void TouchBridge::applyInputSettings(bool enableUnbuffered) {
@@ -292,10 +313,23 @@ void TouchBridge::applyInputSettings(bool enableUnbuffered) {
         return;
     }
 
+    auto scheduleTransientRetry = [&](const char* reason) {
+        g_bridge.lastReqUnbuf = enableUnbuffered;
+        if (g_bridge.retryAttempts < 8) {
+            g_bridge.retryAttempts++;
+            g_bridge.retryPending = true;
+            g_bridge.nextRetryNs  = bmi::clock::nowMonotonicNs() + 250'000'000LL;
+            status.setRuntime(bmi::core::SubsystemId::TouchBridge, bmi::core::RuntimeState::Recovering, reason);
+        } else {
+            g_bridge.retryPending = false;
+            status.setRuntime(bmi::core::SubsystemId::TouchBridge, bmi::core::RuntimeState::Paused, reason);
+        }
+    };
+
     JNIEnv* env = jni.env;
     auto actLookup = findActiveActivity(env);
     if (!actLookup.activity) {
-        status.setRuntime(bmi::core::SubsystemId::TouchBridge, bmi::core::RuntimeState::Recovering, "Waiting for Android Activity");
+        scheduleTransientRetry("Waiting for Android Activity");
         return;
     }
 
@@ -304,7 +338,7 @@ void TouchBridge::applyInputSettings(bool enableUnbuffered) {
 
     if (!views.surfaceView) {
         if (views.decorView) env->DeleteLocalRef(views.decorView);
-        status.setRuntime(bmi::core::SubsystemId::TouchBridge, bmi::core::RuntimeState::Recovering, "Waiting for GLSurfaceView");
+        scheduleTransientRetry("Waiting for GLSurfaceView");
         return;
     }
 
@@ -341,10 +375,17 @@ void TouchBridge::applyInputSettings(bool enableUnbuffered) {
         );
         if (env->ExceptionCheck()) {
             std::string err = consumeJniException(env);
+            g_bridge.retryPending = false;
             status.setRuntime(bmi::core::SubsystemId::TouchBridge, bmi::core::RuntimeState::Paused, "attachAndConfigure failed: " + err);
         } else if (posted != JNI_FALSE) {
+            g_bridge.retryPending     = false;
+            g_bridge.retryAttempts    = 0;
+            g_bridge.expectedSeq      = std::max(g_bridge.expectedSeq, g_bridge.lastSeenSeq) + 1;
             g_bridge.pendingAsyncPoll = true;
+            g_bridge.pollDeadlineNs   = bmi::clock::nowMonotonicNs() + 2'000'000'000LL;
             status.setRuntime(bmi::core::SubsystemId::TouchBridge, bmi::core::RuntimeState::Recovering, "Attaching on UI thread");
+        } else {
+            scheduleTransientRetry("Waiting for attached GLSurfaceView");
         }
     }
 
@@ -353,6 +394,12 @@ void TouchBridge::applyInputSettings(bool enableUnbuffered) {
 }
 
 void TouchBridge::pollAsyncStatus() {
+    if (g_bridge.retryPending && bmi::clock::nowMonotonicNs() >= g_bridge.nextRetryNs) {
+        g_bridge.retryPending = false;
+        applyInputSettings(bmi::core::Config::get().unbufferedInput.load(std::memory_order_relaxed));
+        return;
+    }
+
     if (!g_bridge.pendingAsyncPoll || !g_bridge.ready.load(std::memory_order_acquire)) return;
 
     JniScope jni;
@@ -361,10 +408,17 @@ void TouchBridge::pollAsyncStatus() {
 
     jint seq = env->GetStaticIntField(g_bridge.clsRef, g_bridge.applySeqFid);
     if (env->ExceptionCheck()) { env->ExceptionClear(); return; }
-    if (seq == g_bridge.lastSeenSeq) return;
+    if (seq == g_bridge.lastSeenSeq) {
+        if (g_bridge.pollDeadlineNs > 0 && bmi::clock::nowMonotonicNs() >= g_bridge.pollDeadlineNs) {
+            g_bridge.pendingAsyncPoll = false;
+        }
+        return;
+    }
 
-    g_bridge.lastSeenSeq      = seq;
-    g_bridge.pendingAsyncPoll = false;
+    g_bridge.lastSeenSeq = seq;
+    if (seq >= g_bridge.expectedSeq) {
+        g_bridge.pendingAsyncPoll = false;
+    }
 
     jboolean attached = env->GetStaticBooleanField(g_bridge.clsRef, g_bridge.bridgeAttachedFid);
     jint unbufCnt     = env->GetStaticIntField(g_bridge.clsRef, g_bridge.unbufCountFid);
@@ -439,24 +493,21 @@ void TouchBridge::pollAsyncStatus() {
 }
 
 void TouchBridge::syncMoveFilterState() {
-    static bool s_lastDropMove = false;
-    static bool s_lastCfgOn    = true;
-
     if (!g_bridge.ready.load(std::memory_order_acquire) ||
         !g_bridge.attachedOk.load(std::memory_order_acquire)) {
         return;
     }
 
-    bool cfgOn = bmi::core::Config::get().filterMove.load(std::memory_order_relaxed);
+    bool cfgOn    = bmi::core::Config::get().filterMove.load(std::memory_order_relaxed);
     bool wantDrop = computeShouldDropMove();
 
-    if (wantDrop != s_lastDropMove) {
-        s_lastDropMove = wantDrop;
+    if (!g_bridge.lastDropMove.has_value() || *g_bridge.lastDropMove != wantDrop) {
+        g_bridge.lastDropMove = wantDrop;
         g_bridge.syncDropMove(wantDrop);
     }
 
-    if (cfgOn != s_lastCfgOn) {
-        s_lastCfgOn = cfgOn;
+    if (!g_bridge.lastCfgOn.has_value() || *g_bridge.lastCfgOn != cfgOn) {
+        g_bridge.lastCfgOn = cfgOn;
         bmi::core::StatusRegistry::get().setRuntime(
             bmi::core::SubsystemId::TouchBridge,
             cfgOn ? bmi::core::RuntimeState::Active : bmi::core::RuntimeState::Off,
@@ -539,8 +590,12 @@ bool TouchBridge::fetchTouchProbeSamples(std::vector<RawTouchSample>& outSamples
         return false;
     }
 
-    jsize n = env->GetArrayLength(jEv);
-    if (n > 0 && env->GetArrayLength(jRecv) == n && env->GetArrayLength(jAct) == n) {
+    jsize nEv   = env->GetArrayLength(jEv);
+    jsize nRecv = env->GetArrayLength(jRecv);
+    jsize nAct  = env->GetArrayLength(jAct);
+    jsize n     = std::min({nEv, nRecv, nAct});
+    bool  ok    = true;
+    if (n > 0) {
         std::vector<jlong> evBuf(static_cast<size_t>(n));
         std::vector<jlong> rvBuf(static_cast<size_t>(n));
         std::vector<jint>  acBuf(static_cast<size_t>(n));
@@ -558,13 +613,14 @@ bool TouchBridge::fetchTouchProbeSamples(std::vector<RawTouchSample>& outSamples
             }
         } else {
             env->ExceptionClear();
+            ok = false;
         }
     }
 
     env->DeleteLocalRef(jEv);
     env->DeleteLocalRef(jRecv);
     env->DeleteLocalRef(jAct);
-    return true;
+    return ok;
 }
 
 bool TouchBridge::injectSyntheticTouch(int action, float normX, float normY, int64_t downTimeMs, int64_t eventTimeMs) {
@@ -603,8 +659,8 @@ bool TouchBridge::shareText(const std::string& title, const std::string& text) {
     auto actLookup = findActiveActivity(env);
     if (!actLookup.activity) return false;
 
-    jstring jTitle = env->NewStringUTF(title.c_str());
-    jstring jText  = env->NewStringUTF(text.c_str());
+    jstring jTitle = utf8ToJstring(env, title);
+    jstring jText  = utf8ToJstring(env, text);
     jboolean ok = JNI_FALSE;
     if (jTitle && jText) {
         ok = env->CallStaticBooleanMethod(

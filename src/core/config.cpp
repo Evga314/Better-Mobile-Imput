@@ -33,8 +33,7 @@ void Config::notifyGroup(SettingGroup group) {
 }
 
 void Config::loadAndListen() {
-    if (m_loaded) return;
-    m_loaded = true;
+    if (m_loaded.exchange(true, std::memory_order_acq_rel)) return;
 
     auto* mod = Mod::get();
 
@@ -47,6 +46,9 @@ void Config::loadAndListen() {
     vsyncAnchor.store(mod->getSettingValue<bool>("soft-pll"), std::memory_order_relaxed);
     vsyncMarginMs.store(limits::clampVsyncMarginMs(mod->getSettingValue<double>("pll-margin-ms")), std::memory_order_relaxed);
     notifyDesync.store(mod->getSettingValue<bool>("notify-desync"), std::memory_order_relaxed);
+    notifySimResync.store(mod->getSettingValue<bool>("notify-sim-resync"), std::memory_order_relaxed);
+    notifyTpsMismatch.store(mod->getSettingValue<bool>("notify-tps-mismatch"), std::memory_order_relaxed);
+    notifyFallback.store(mod->getSettingValue<bool>("notify-fallback"), std::memory_order_relaxed);
     adpfHint.store(mod->getSettingValue<bool>("adpf-hint"), std::memory_order_relaxed);
 
     cbfEnabled.store(mod->getSettingValue<bool>("cbf-enabled"), std::memory_order_relaxed);
@@ -104,7 +106,22 @@ void Config::loadAndListen() {
     listenForSettingChanges<bool>("notify-desync", [](bool v) {
         auto& c = Config::get();
         c.notifyDesync.store(v, std::memory_order_relaxed);
-        c.notifyGroup(SettingGroup::Display);
+        c.notifyGroup(SettingGroup::Diagnostics);
+    });
+    listenForSettingChanges<bool>("notify-sim-resync", [](bool v) {
+        auto& c = Config::get();
+        c.notifySimResync.store(v, std::memory_order_relaxed);
+        c.notifyGroup(SettingGroup::Diagnostics);
+    });
+    listenForSettingChanges<bool>("notify-tps-mismatch", [](bool v) {
+        auto& c = Config::get();
+        c.notifyTpsMismatch.store(v, std::memory_order_relaxed);
+        c.notifyGroup(SettingGroup::Diagnostics);
+    });
+    listenForSettingChanges<bool>("notify-fallback", [](bool v) {
+        auto& c = Config::get();
+        c.notifyFallback.store(v, std::memory_order_relaxed);
+        c.notifyGroup(SettingGroup::Diagnostics);
     });
     listenForSettingChanges<bool>("adpf-hint", [](bool v) {
         auto& c = Config::get();
@@ -170,6 +187,7 @@ std::string Config::formatSummary() const {
         << ", targetFps=" << targetFps.load()
         << ", vsyncAnchor=" << (vsyncAnchor.load() ? "ON" : "OFF")
         << ", margin=" << vsyncMarginMs.load() << "ms"
+        << ", notifyDesync=" << (notifyDesync.load() ? "ON" : "OFF")
         << ", adpf=" << (adpfHint.load() ? "ON" : "OFF") << "\n";
     oss << "  Physics : cbf=" << (cbfEnabled.load() ? "ON" : "OFF")
         << ", cos=" << (clickOnSteps.load() ? "ON" : "OFF")
@@ -179,7 +197,11 @@ std::string Config::formatSummary() const {
         << ", customTps=" << (customTpsSupport.load() ? "ON" : "OFF")
         << ", manualTps=" << customTpsValue.load()
         << ", spawnSync=" << (midStepSpawnSync.load() ? "ON" : "OFF") << "\n";
-    oss << "  Diag    : debugLog=" << (debugLog.load() ? "ON" : "OFF") << "\n";
+    oss << "  Diag    : debugLog=" << (debugLog.load() ? "ON" : "OFF")
+        << ", notify=[drift=" << (notifyDesync.load() ? "ON" : "OFF")
+        << ", resync=" << (notifySimResync.load() ? "ON" : "OFF")
+        << ", tps=" << (notifyTpsMismatch.load() ? "ON" : "OFF")
+        << ", fallback=" << (notifyFallback.load() ? "ON" : "OFF") << "]\n";
     return oss.str();
 }
 

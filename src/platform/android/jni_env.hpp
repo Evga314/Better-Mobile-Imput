@@ -22,6 +22,7 @@ struct JniScope {
 
 std::string consumeJniException(JNIEnv* env);
 std::string jstringToStdString(JNIEnv* env, jstring jStr);
+jstring     utf8ToJstring(JNIEnv* env, const std::string& utf8);
 std::string getJavaClassName(JNIEnv* env, jobject obj);
 
 struct ActivityLookup {

@@ -39,8 +39,11 @@ int FramePacer::updatePlayLayerActivity(bool nowInActiveLevel) {
 }
 
 int64_t FramePacer::resolveBasePeriodNs() const {
-    int64_t fps = bmi::core::Config::get().targetFps.load(std::memory_order_relaxed);
-    if (fps > 0) return 1'000'000'000LL / fps;
+    auto& cfg = bmi::core::Config::get();
+    if (cfg.enableFpsLimit.load(std::memory_order_relaxed)) {
+        int64_t fps = cfg.targetFps.load(std::memory_order_relaxed);
+        if (fps > 0) return static_cast<int64_t>(std::llround(1e9 / static_cast<double>(fps)));
+    }
     int64_t hwP = DisplayMonitor::get().periodNs();
     if (hwP >= bmi::limits::kDisplayMinPeriodNs && hwP <= bmi::limits::kDisplayMaxPeriodNs) {
         return hwP;
@@ -105,46 +108,61 @@ void FramePacer::paceFrame() {
 
     if (cfg.resetTimerPending.exchange(false, std::memory_order_acq_rel)) {
         m_nextFixedFrameNs = 0;
+        m_lastWakeNs       = 0;
+        m_lastSleepOverNs  = 0;
         m_anchor.onTimerReset();
     }
-
-    int64_t baseNs = resolveBasePeriodNs();
-    int64_t workNs = m_drawNs + m_syncNs + m_swapNs;
-    bmi::platform::AdpfSession::get().update(baseNs, workNs);
 
     bool limitOn      = cfg.enableFpsLimit.load(std::memory_order_relaxed);
     bool asyncSwapOn  = cfg.disableVsync.load(std::memory_order_relaxed);
     int64_t targetFps = cfg.targetFps.load(std::memory_order_relaxed);
 
-    // Update PostSwapHook runtime state so UI reflects whether limiter is actually pacing frames
-    auto& status = bmi::core::StatusRegistry::get();
+    // Exclude blocking eglSwapInterval(1) VSync wait from ADPF CPU work; pause ADPF when uncapped
+    int64_t baseNs      = resolveBasePeriodNs();
+    int64_t adpfWorkNs  = m_drawNs + m_syncNs + (asyncSwapOn ? m_swapNs : 0);
+    bool    uncappedFps = (asyncSwapOn && !limitOn);
+    bmi::platform::AdpfSession::get().update(baseNs, adpfWorkNs, uncappedFps);
+
+    // Update PostSwapHook runtime state ONLY on transitions (zero per-frame heap alloc / mutex lock)
+    auto setPacerState = [&](int tag, bmi::core::RuntimeState rt, const char* msg) {
+        if (m_lastPacerRtTag == tag) return;
+        m_lastPacerRtTag = tag;
+        bmi::core::StatusRegistry::get().setRuntime(bmi::core::SubsystemId::PostSwapHook, rt, msg);
+    };
+
     if (!limitOn) {
-        status.setRuntime(bmi::core::SubsystemId::PostSwapHook, bmi::core::RuntimeState::Off, "FPS Limiter OFF");
+        setPacerState(0, bmi::core::RuntimeState::Off, "FPS Limiter OFF");
         m_nextFixedFrameNs = 0;
+        m_lastWakeNs       = 0;
+        m_lastSleepOverNs  = 0;
         m_anchor.onTimerReset();
         return;
     }
 
     if (baseNs <= 0) {
-        status.setRuntime(bmi::core::SubsystemId::PostSwapHook, bmi::core::RuntimeState::Paused, "Waiting for display Hz");
+        setPacerState(1, bmi::core::RuntimeState::Paused, "Waiting for display Hz");
         m_nextFixedFrameNs = 0;
+        m_lastWakeNs       = 0;
+        m_lastSleepOverNs  = 0;
         m_anchor.onTimerReset();
         return;
     }
 
     // If system VSync is ON (eglSwapInterval 1) and Target FPS is Auto (0), avoid sleeping on top of VSync
     if (!asyncSwapOn && targetFps == 0) {
-        status.setRuntime(bmi::core::SubsystemId::PostSwapHook, bmi::core::RuntimeState::Paused, "Paused: system VSync active (Auto Hz)");
+        setPacerState(2, bmi::core::RuntimeState::Paused, "Paused: system VSync active (Auto Hz)");
         m_nextFixedFrameNs = 0;
+        m_lastWakeNs       = 0;
+        m_lastSleepOverNs  = 0;
         m_anchor.onTimerReset();
         return;
     }
 
-    status.setRuntime(
-        bmi::core::SubsystemId::PostSwapHook,
-        bmi::core::RuntimeState::Active,
-        bmi::platform::isPostSwapHookActive() ? "Post-swap pacing active" : "Pre-drawScene pacing fallback"
-    );
+    if (bmi::platform::isPostSwapHookActive()) {
+        setPacerState(3, bmi::core::RuntimeState::Active, "Post-swap pacing active");
+    } else {
+        setPacerState(4, bmi::core::RuntimeState::Active, "Pre-drawScene pacing fallback");
+    }
 
     int64_t now        = bmi::clock::nowMonotonicNs();
     int64_t spinMargin = m_spinMarginNs.load(std::memory_order_relaxed);
