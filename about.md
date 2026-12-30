@@ -3,7 +3,7 @@
 Low-latency Android touch pipeline, hardware-anchored frame pacing, built-in precision tests, and an Android-tuned Click Between Frames engine - **no root required**.
 
 > **Platform & Compatibility**
-> - **Public Beta (`v0.3.0-beta.2`):** actively tested and refined. If you hit a bug on your device, export a diagnostic report from the **Tests** tab and open an issue on [GitHub](https://github.com/Evga314/Better-Mobile-Input/issues).
+> - **Public Beta (`v0.3.0-beta.3`):** actively tested and refined. If you hit a bug on your device, export a diagnostic report from the **Tests** tab and open an issue on [GitHub](https://github.com/Evga314/Better-Mobile-Input/issues).
 > - **Android only** (no iOS, Windows, or macOS support).
 > - **Incompatible** with standalone **Click Between Frames** (`syzzi.click_between_frames`) and **CBF Lite** (`zmx.cbf-lite`), because an Android-patched CBF engine is already integrated.
 > - **100% Vanilla option:** turn CBF **OFF** at any time to keep only BMI's touch and display optimizations with pure vanilla physics and no CBF watermark.

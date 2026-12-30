@@ -11,6 +11,7 @@
 #include "../physics/sim_clock.hpp"
 #include <Geode/Geode.hpp>
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <Geode/binding/PlayerObject.hpp>
@@ -100,8 +101,8 @@ const char* wavePresetName(WavePreset preset) {
         case WavePreset::CoS240:   return "240 TPS / CoS (12.5 / 12.5 ms)";
         case WavePreset::Fast:     return "Fast (7.3 / 7.3 ms)";
         case WavePreset::Custom:   return "Custom";
-        default:                   return "Standard";
     }
+    return "Standard";
 }
 
 const char* waveDeliveryModeName(WaveDeliveryMode mode) {
@@ -109,8 +110,8 @@ const char* waveDeliveryModeName(WaveDeliveryMode mode) {
         case WaveDeliveryMode::Ideal:         return "Virtual Kernel (0 ms)";
         case WaveDeliveryMode::SensorProfile: return "Virtual Kernel (Sensor Profile)";
         case WaveDeliveryMode::UIThread:      return "UI Thread Pipeline (Android)";
-        default:                              return "Virtual Kernel";
     }
+    return "Virtual Kernel";
 }
 
 WaveRunner& WaveRunner::get() {
@@ -404,6 +405,7 @@ void WaveRunner::uiWorkerLoop() {
     // Hold one JniScope for the lifetime of this worker thread so every injectSyntheticTouch
     // reuses the attached JNIEnv with zero per-click attach/detach overhead.
     bmi::platform::JniScope threadJni;
+    (void)bmi::clock::configureThreadTimerSlack();
     auto& bridge = bmi::platform::TouchBridge::get();
 
     // Far-right mid-height coordinate: avoids top-right Pause, PauseLayer center buttons,
@@ -437,7 +439,9 @@ void WaveRunner::uiWorkerLoop() {
             timespec ts{};
             ts.tv_sec  = static_cast<time_t>(edge.deliverNs / 1'000'000'000LL);
             ts.tv_nsec = static_cast<long>(edge.deliverNs % 1'000'000'000LL);
-            clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, nullptr);
+            while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, nullptr) == EINTR) {
+                if (m_uiWorkerStop.load(std::memory_order_acquire) || bmi::clock::nowMonotonicNs() >= edge.deliverNs) break;
+            }
         }
         if (m_uiWorkerStop.load(std::memory_order_acquire)) break;
 
@@ -896,21 +900,23 @@ void WaveRunner::finalize(PlayLayer* pl, bool abortedByDeath, bool abortedByPaus
     // --- D. Stage 2: Objective Dual-Axis Evaluation (Input & Frames independently) ---
     auto verdictRank = [](ProbeVerdict v) -> int {
         switch (v) {
+            case ProbeVerdict::None:    return 0;
             case ProbeVerdict::Perfect: return 1;
             case ProbeVerdict::Green:   return 2;
             case ProbeVerdict::Yellow:  return 3;
             case ProbeVerdict::Red:     return 4;
-            default:                    return 0;
         }
+        return 0;
     };
     auto shortVerdict = [](ProbeVerdict v) -> const char* {
         switch (v) {
+            case ProbeVerdict::None:    return "N/A";
             case ProbeVerdict::Perfect: return "PERFECT";
             case ProbeVerdict::Green:   return "GOOD";
             case ProbeVerdict::Yellow:  return "WARN";
             case ProbeVerdict::Red:     return "ISSUE";
-            default:                    return "N/A";
         }
+        return "N/A";
     };
     auto joinReasons = [](const std::vector<std::string>& items) -> std::string {
         std::string out;
@@ -1091,7 +1097,7 @@ void WaveRunner::finalize(PlayLayer* pl, bool abortedByDeath, bool abortedByPaus
         : (res.isSymmetricPreset ? std::string("N/A") : std::string("N/A (asymmetric hold/release)"));
 
     log::info(
-        "\n=== BMI Diagnostic Test Result: Virtual Kernel Wave ===\n"
+        "\n=== BMI Diagnostic Test Result: {} ===\n"
         "  Input Status    : {} ({})\n"
         "  Frames Status   : {} ({})\n"
         "  Preset/Mode     : {} [hold={}ms, rel={}ms, cycles={}] | {} ({})\n"
@@ -1102,6 +1108,7 @@ void WaveRunner::finalize(PlayLayer* pl, bool abortedByDeath, bool abortedByPaus
         "  Event -> Exec   : p50={:.2f} ms | p95={:.2f} ms | max={:.2f} ms\n"
         "  Frame & Clock   : avg={:.2f} / min={:.1f} / 1%low={:.1f} (tgt {} FPS, {:.1f}%, dt95={:.2f}ms, max={:.2f}ms, n={}) | max|phaseErr|={:.2f}ms | resyncs={}\n"
         "  Sync Deltas     : LatchMiss={} ({:.2f}%) | Overruns={} ({:.2f}%) | Drains={}",
+        (res.deliveryMode == WaveDeliveryMode::UIThread) ? "UI Thread Pipeline Wave" : "Virtual Kernel Wave",
         shortVerdict(res.inputVerdict), res.inputReason,
         shortVerdict(res.framesVerdict), res.framesReason,
         wavePresetName(res.preset),

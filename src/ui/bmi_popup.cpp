@@ -62,12 +62,23 @@ ccColor3B verdictColor(bmi::bench::ProbeVerdict v) {
 const char* verdictLabel(bmi::bench::ProbeVerdict v) {
     bool ru = (getLang() == Lang::RU);
     switch (v) {
+        case bmi::bench::ProbeVerdict::None:    return "N/A";
         case bmi::bench::ProbeVerdict::Perfect: return ru ? "ИДЕАЛЬНО" : "PERFECT";
         case bmi::bench::ProbeVerdict::Green:   return ru ? "ОТЛИЧНО" : "PASS (GOOD)";
-        case bmi::bench::ProbeVerdict::Yellow: return ru ? "ВНИМАНИЕ" : "WARN (MODERATE)";
-        case bmi::bench::ProbeVerdict::Red:    return ru ? "ПРОБЛЕМА" : "ISSUE";
-        default:                               return "N/A";
+        case bmi::bench::ProbeVerdict::Yellow:  return ru ? "ВНИМАНИЕ" : "WARN (MODERATE)";
+        case bmi::bench::ProbeVerdict::Red:     return ru ? "ПРОБЛЕМА" : "ISSUE";
     }
+    return "N/A";
+}
+
+uint8_t currentNotifMask() {
+    auto& cfg = bmi::core::Config::get();
+    uint8_t m = 0;
+    if (cfg.notifyDesync.load(std::memory_order_relaxed))      m |= 1u << 0;
+    if (cfg.notifySimResync.load(std::memory_order_relaxed))   m |= 1u << 1;
+    if (cfg.notifyTpsMismatch.load(std::memory_order_relaxed)) m |= 1u << 2;
+    if (cfg.notifyFallback.load(std::memory_order_relaxed))    m |= 1u << 3;
+    return m;
 }
 
 } // namespace
@@ -86,7 +97,7 @@ bool BmiPopup::initBmi(int initialTab) {
     auto win = CCDirector::sharedDirector()->getWinSize();
     m_winW = std::clamp(win.width * 0.86f, 360.f, 470.f);
     m_winH = std::clamp(win.height * 0.88f, 248.f, 300.f);
-    m_activeTab = std::clamp(initialTab, 0, 3);
+    m_activeTab = std::clamp(initialTab, 0, 4);
 
     if (!Popup::init(m_winW, m_winH, "GJ_square01.png")) return false;
 
@@ -94,6 +105,7 @@ bool BmiPopup::initBmi(int initialTab) {
     m_lastProbeRev    = bmi::bench::SensorProbe::get().resultRevision();
     m_wasProbeRunning = bmi::bench::SensorProbe::get().isRunning();
     m_wasWaveBusy     = bmi::bench::WaveRunner::get().isBusy();
+    m_lastNotifMask   = currentNotifMask();
 
     rebuildAll(false);
     this->schedule(schedule_selector(BmiPopup::onLiveTick), 0.25f);
@@ -181,19 +193,21 @@ void BmiPopup::buildTabBar() {
     m_tabMenu->setPosition({0.f, 0.f});
     m_mainLayer->addChild(m_tabMenu, 5);
 
-    const StrKey keys[4] = {StrKey::TabInput, StrKey::TabFrames, StrKey::TabCbf, StrKey::TabTests};
+    const StrKey keys[5] = {
+        StrKey::TabInput, StrKey::TabFrames, StrKey::TabCbf, StrKey::TabTests, StrKey::TabOther
+    };
     float totalW = m_winW - 28.f;
-    float gap    = 6.f;
-    float btnW   = (totalW - gap * 3.f) / 4.f;
+    float gap    = 4.f;
+    float btnW   = (totalW - gap * 4.f) / 5.f;
     float btnH   = 22.f;
     float y      = m_winH - 68.f;
     float startX = 14.f + btnW * 0.5f;
 
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 5; ++i) {
         const char* bg = (i == m_activeTab) ? "GJ_button_01.png" : "GJ_button_04.png";
         auto* btn = makeCleanGdBtn(
             tr(keys[i]), btnW, btnH, bg,
-            this, menu_selector(BmiPopup::onTabClicked), 0.44f, false
+            this, menu_selector(BmiPopup::onTabClicked), 0.41f, false
         );
         btn->setTag(i);
         btn->setPosition({startX + static_cast<float>(i) * (btnW + gap), y});
@@ -236,6 +250,7 @@ void BmiPopup::buildTabContent(bool preserveScroll) {
         case 1: buildFramesTab(rows, rowW); break;
         case 2: buildCbfTab(rows, rowW);    break;
         case 3: buildTestsTab(rows, rowW);  break;
+        case 4: buildOtherTab(rows, rowW);  break;
         default: buildInputTab(rows, rowW); break;
     }
 
@@ -553,11 +568,6 @@ void BmiPopup::buildFramesTab(std::vector<CCNode*>& rows, float rowW) {
     rows.push_back(makeSectionHeader(StrKey::SecDisplaySync, StrKey::HelpSecFrames, rowW));
 
     rows.push_back(makeToggleRow(
-        StrKey::LblDisableVsync, "disable-vsync",
-        cfg.disableVsync.load(), true,
-        StrKey::HelpDisableVsync, bmi::core::SubsystemId::EglAsyncSwap, rowW, true
-    ));
-    rows.push_back(makeToggleRow(
         StrKey::LblFpsLimiter, "enable-fps-limit",
         fpsLimitOn, true,
         StrKey::HelpFpsLimiter, bmi::core::SubsystemId::PostSwapHook, rowW, true
@@ -624,9 +634,9 @@ void BmiPopup::buildFramesTab(std::vector<CCNode*>& rows, float rowW) {
     ));
 
     rows.push_back(makeToggleRow(
-        StrKey::LblNotifyDesync, "notify-desync",
-        cfg.notifyDesync.load(), fpsLimitOn && anchorOn,
-        StrKey::HelpNotifyDesync, std::nullopt, rowW
+        StrKey::LblDisableVsync, "disable-vsync",
+        cfg.disableVsync.load(), true,
+        StrKey::HelpDisableVsync, bmi::core::SubsystemId::EglAsyncSwap, rowW, true
     ));
 
     rows.push_back(makeToggleRow(
@@ -705,12 +715,19 @@ void BmiPopup::buildCbfTab(std::vector<CCNode*>& rows, float rowW) {
         }
     ));
 
-    // TPS-related options grouped together (leaderboard warning stays inside Custom TPS 'i' help)
+    // Click on Steps & Safe Mode directly after Precision Fix / Input Window
     rows.push_back(makeToggleRow(
         StrKey::LblClickOnSteps, "click-on-steps",
         cfg.clickOnSteps.load(), cbfOn,
         StrKey::HelpClickOnSteps, std::nullopt, rowW
     ));
+    rows.push_back(makeToggleRow(
+        StrKey::LblSafeMode, "safe-mode",
+        cfg.safeMode.load(), cbfOn,
+        StrKey::HelpSafeMode, std::nullopt, rowW
+    ));
+
+    // Custom TPS support + manual TPS lock (leaderboard warning stays inside Custom TPS 'i' help)
     rows.push_back(makeToggleRow(
         StrKey::LblCustomTps, "custom-tps-support",
         cfg.customTpsSupport.load(), cbfOn,
@@ -755,16 +772,11 @@ void BmiPopup::buildCbfTab(std::vector<CCNode*>& rows, float rowW) {
         ));
     }
 
-    // Trigger sync & Safe Mode
+    // Trigger sync
     rows.push_back(makeToggleRow(
         StrKey::LblSpawnSync, "midstep-spawn-sync",
         cfg.midStepSpawnSync.load(), cbfOn,
         StrKey::HelpSpawnSync, bmi::core::SubsystemId::SpawnSyncHook, rowW
-    ));
-    rows.push_back(makeToggleRow(
-        StrKey::LblSafeMode, "safe-mode",
-        cfg.safeMode.load(), cbfOn,
-        StrKey::HelpSafeMode, std::nullopt, rowW
     ));
 
     if (!cbfOn) {
@@ -775,85 +787,8 @@ void BmiPopup::buildCbfTab(std::vector<CCNode*>& rows, float rowW) {
 void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
     auto& probe = bmi::bench::SensorProbe::get();
     auto& wave  = bmi::bench::WaveRunner::get();
-    auto& cfg   = bmi::core::Config::get();
 
-    // 1. Touch Sensor Probe card
-    rows.push_back(makeSectionHeader(StrKey::SecSensorProbe, StrKey::HelpSecProbe, rowW));
-    {
-        auto* desc = makeWrappedBodyLabel(tr(StrKey::ProbeDesc), 0.60f, rowW - 14.f, {205, 218, 238});
-        desc->setAnchorPoint({0.f, 1.f});
-
-        std::string resText;
-        ccColor3B resColor = {175, 190, 210};
-        if (probe.isRunning()) {
-            char buf[96];
-            std::snprintf(buf, sizeof(buf), tr(StrKey::ProbeRunningFmt), probe.remainingSec(), probe.liveSampleCount());
-            resText  = buf;
-            resColor = {255, 220, 100};
-        } else if (probe.hasResult()) {
-            auto const& p = probe.lastResult();
-            char buf[260];
-            std::snprintf(
-                buf, sizeof(buf),
-                "[%s] Poll: %.0f Hz (p95 %.0f Hz) | Batch: %.2fx\n"
-                "Kernel->Game: p50 %.2f | p95 %.2f | max %.2f ms\n"
-                "Samples: %d | Suggested Input Window: %.1f ms",
-                verdictLabel(p.verdict), p.pollingMedianHz, p.pollingP95Hz, p.batchRatio,
-                p.deliveryP50Ms, p.deliveryP95Ms, p.deliveryMaxMs,
-                p.totalSamples, p.recommendedWindowMs
-            );
-            resText  = buf;
-            resColor = verdictColor(p.verdict);
-        } else {
-            resText = tr(StrKey::LblNotRunYet);
-        }
-
-        auto* resLbl = makeWrappedBodyLabel(resText, 0.60f, rowW - 14.f, resColor);
-        resLbl->setAnchorPoint({0.f, 1.f});
-        m_probeLiveLbl = resLbl;
-
-        float cardH = 12.f + desc->getScaledContentSize().height + 6.f
-                           + resLbl->getScaledContentSize().height + 34.f;
-        auto* card = CCNode::create();
-        card->setContentSize({rowW, cardH});
-
-        auto* bg = makeCleanPanel("square02b_001.png", {rowW, cardH}, {20, 30, 48}, 135);
-        bg->setPosition({rowW * 0.5f, cardH * 0.5f});
-        card->addChild(bg, 0);
-
-        float y = cardH - 6.f;
-        desc->setPosition({7.f, y});
-        card->addChild(desc, 1);
-        y -= desc->getScaledContentSize().height + 6.f;
-
-        resLbl->setPosition({7.f, y});
-        card->addChild(resLbl, 1);
-
-        auto* menu = ScrollFriendlyMenu::create();
-        menu->setPosition({0.f, 0.f});
-        card->addChild(menu, 2);
-
-        auto* runBtn = makeCleanGdBtn(
-            tr(StrKey::BtnOpenProbe),
-            148.f, 23.f, "GJ_button_01.png",
-            this, menu_selector(BmiPopup::onProbeToggleClicked), 0.40f, false
-        );
-        runBtn->setPosition({81.f, 16.f});
-        menu->addChild(runBtn);
-
-        if (probe.hasResult()) {
-            auto* applyBtn = makeCleanGdBtn(
-                tr(StrKey::BtnApplyWindow), 124.f, 23.f, "GJ_button_02.png",
-                this, menu_selector(BmiPopup::onApplyRecWindowClicked), 0.40f, false
-            );
-            applyBtn->setPosition({224.f, 16.f});
-            menu->addChild(applyBtn);
-        }
-
-        rows.push_back(card);
-    }
-
-    // 2. Virtual Kernel Wave Engine Test card (persisted preset, delivery mode & optional custom ns/ms inputs)
+    // 1. Wave Engine Test card (top) (persisted preset, delivery mode & optional custom ns/ms inputs)
     rows.push_back(makeSectionHeader(StrKey::SecWaveTest, StrKey::HelpSecWave, rowW));
     {
         auto selPreset   = wave.selectedPreset();
@@ -1255,7 +1190,7 @@ void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
         rows.push_back(card);
     }
 
-    // 3. Report export & diagnostics (2x2 grid: Copy | Save .txt / Share | System Status)
+    // 2. Report export & diagnostics (middle) (2x2 grid: Copy | Save .txt / Share | System Status)
     rows.push_back(makeSectionHeader(StrKey::SecReportDiag, StrKey::HelpSecDiag, rowW));
     {
         const float barH = 60.f;
@@ -1293,16 +1228,148 @@ void BmiPopup::buildTestsTab(std::vector<CCNode*>& rows, float rowW) {
         rows.push_back(bar);
     }
 
+    // 3. Touch Sensor Probe card (bottom)
+    rows.push_back(makeSectionHeader(StrKey::SecSensorProbe, StrKey::HelpSecProbe, rowW));
+    {
+        auto* desc = makeWrappedBodyLabel(tr(StrKey::ProbeDesc), 0.60f, rowW - 14.f, {205, 218, 238});
+        desc->setAnchorPoint({0.f, 1.f});
+
+        std::string resText;
+        ccColor3B resColor = {175, 190, 210};
+        if (probe.isRunning()) {
+            char buf[96];
+            std::snprintf(buf, sizeof(buf), tr(StrKey::ProbeRunningFmt), probe.remainingSec(), probe.liveSampleCount());
+            resText  = buf;
+            resColor = {255, 220, 100};
+        } else if (probe.hasResult()) {
+            auto const& p = probe.lastResult();
+            char buf[260];
+            std::snprintf(
+                buf, sizeof(buf),
+                "[%s] Poll: %.0f Hz (p95 %.0f Hz) | Batch: %.2fx\n"
+                "Kernel->Game: p50 %.2f | p95 %.2f | max %.2f ms\n"
+                "Samples: %d | Suggested Input Window: %.1f ms",
+                verdictLabel(p.verdict), p.pollingMedianHz, p.pollingP95Hz, p.batchRatio,
+                p.deliveryP50Ms, p.deliveryP95Ms, p.deliveryMaxMs,
+                p.totalSamples, p.recommendedWindowMs
+            );
+            resText  = buf;
+            resColor = verdictColor(p.verdict);
+        } else {
+            resText = tr(StrKey::LblNotRunYet);
+        }
+
+        auto* resLbl = makeWrappedBodyLabel(resText, 0.60f, rowW - 14.f, resColor);
+        resLbl->setAnchorPoint({0.f, 1.f});
+        m_probeLiveLbl = resLbl;
+
+        float cardH = 12.f + desc->getScaledContentSize().height + 6.f
+                           + resLbl->getScaledContentSize().height + 34.f;
+        auto* card = CCNode::create();
+        card->setContentSize({rowW, cardH});
+
+        auto* bg = makeCleanPanel("square02b_001.png", {rowW, cardH}, {20, 30, 48}, 135);
+        bg->setPosition({rowW * 0.5f, cardH * 0.5f});
+        card->addChild(bg, 0);
+
+        float y = cardH - 6.f;
+        desc->setPosition({7.f, y});
+        card->addChild(desc, 1);
+        y -= desc->getScaledContentSize().height + 6.f;
+
+        resLbl->setPosition({7.f, y});
+        card->addChild(resLbl, 1);
+
+        auto* menu = ScrollFriendlyMenu::create();
+        menu->setPosition({0.f, 0.f});
+        card->addChild(menu, 2);
+
+        auto* runBtn = makeCleanGdBtn(
+            tr(StrKey::BtnOpenProbe),
+            148.f, 23.f, "GJ_button_01.png",
+            this, menu_selector(BmiPopup::onProbeToggleClicked), 0.40f, false
+        );
+        runBtn->setPosition({81.f, 16.f});
+        menu->addChild(runBtn);
+
+        if (probe.hasResult()) {
+            auto* applyBtn = makeCleanGdBtn(
+                tr(StrKey::BtnApplyWindow), 124.f, 23.f, "GJ_button_02.png",
+                this, menu_selector(BmiPopup::onApplyRecWindowClicked), 0.40f, false
+            );
+            applyBtn->setPosition({224.f, 16.f});
+            menu->addChild(applyBtn);
+        }
+
+        rows.push_back(card);
+    }
+}
+
+void BmiPopup::buildOtherTab(std::vector<CCNode*>& rows, float rowW) {
+    auto& cfg = bmi::core::Config::get();
+
+    rows.push_back(makeSectionHeader(StrKey::SecOther, StrKey::HelpSecOther, rowW));
+
+    // Notifications launcher row (opens NotificationsPopup with all warning toggles)
+    {
+        const float rowH = 32.f;
+        auto* row = CCNode::create();
+        row->setContentSize({rowW, rowH});
+
+        auto* bg = makeCleanPanel("square02b_001.png", {rowW, rowH}, {22, 32, 50}, 130);
+        bg->setPosition({rowW * 0.5f, rowH * 0.5f});
+        row->addChild(bg, 0);
+
+        int onCnt = 0;
+        uint8_t mask = currentNotifMask();
+        for (int b = 0; b < 4; ++b) {
+            if (mask & (1u << b)) onCnt++;
+        }
+
+        auto* lbl = CCLabelBMFont::create(tr(StrKey::LblNotifications), bodyFont().c_str());
+        float baseScale = 0.68f * bodyFontMul();
+        lbl->setScale(baseScale);
+        float maxLblW = rowW - 148.f;
+        if (lbl->getScaledContentSize().width > maxLblW && lbl->getScaledContentSize().width > 0.1f) {
+            lbl->setScale(baseScale * (maxLblW / lbl->getScaledContentSize().width));
+        }
+        lbl->setColor({245, 248, 255});
+        lbl->setAnchorPoint({0.f, 0.5f});
+        lbl->setPosition({8.f, rowH * 0.5f});
+        row->addChild(lbl, 1);
+
+        auto* menu = ScrollFriendlyMenu::create();
+        menu->setPosition({0.f, 0.f});
+        row->addChild(menu, 3);
+
+        int hIdx = static_cast<int>(m_helpActions.size());
+        m_helpActions.push_back({StrKey::LblNotifications, StrKey::HelpNotifications, std::nullopt});
+        auto* helpBtn = makeGdInfoBtn(16.f, this, menu_selector(BmiPopup::onHelpClicked));
+        helpBtn->setTag(hIdx);
+        float infoX = std::min(8.f + lbl->getScaledContentSize().width + 12.f, rowW - 118.f);
+        helpBtn->setPosition({infoX, rowH * 0.5f});
+        menu->addChild(helpBtn);
+
+        std::string btnTxt = fmt::format("{} ({}/4)", tr(StrKey::BtnConfigure), onCnt);
+        auto* openBtn = makeCleanGdBtn(
+            btnTxt, 96.f, 22.f, "GJ_button_05.png",
+            this, menu_selector(BmiPopup::onNotificationsBtnClicked), 0.36f, false
+        );
+        openBtn->setPosition({rowW - 55.f, rowH * 0.5f});
+        menu->addChild(openBtn);
+
+        rows.push_back(row);
+    }
+
     rows.push_back(makeToggleRow(
         StrKey::LblDebugLog, "debug-logging",
         cfg.debugLog.load(), true,
         StrKey::HelpDebugLog, std::nullopt, rowW
     ));
 }
-
 void BmiPopup::onTabClicked(CCObject* sender) {
     int tab = sender ? sender->getTag() : 0;
-    if (tab == m_activeTab || tab < 0 || tab > 3) return;
+    if (tab == m_activeTab || tab < 0 || tab > 4) return;
     m_activeTab = tab;
     if (m_tabMenu) {
         m_tabMenu->removeFromParent();
@@ -1320,6 +1387,10 @@ void BmiPopup::onLangClicked(CCObject*) {
 
 void BmiPopup::onStatusBtnClicked(CCObject*) {
     if (auto* p = SystemStatusPopup::create()) p->show();
+}
+
+void BmiPopup::onNotificationsBtnClicked(CCObject*) {
+    if (auto* p = NotificationsPopup::create()) p->show();
 }
 
 void BmiPopup::onToggleClicked(CCObject* sender) {
@@ -1604,6 +1675,13 @@ void BmiPopup::onLiveTick(float) {
         m_wasProbeRunning = probeNow;
         m_wasWaveBusy     = waveNow;
         m_lastProbeRev    = probeRev;
+        if (m_activeTab == 4) {
+            uint8_t curMask = currentNotifMask();
+            if (curMask != m_lastNotifMask) {
+                m_lastNotifMask = curMask;
+                buildTabContent(true);
+            }
+        }
     }
 }
 

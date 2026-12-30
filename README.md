@@ -6,7 +6,7 @@ A Geode mod for **Geometry Dash on Android** that enchance input stability, redu
 
 **Android only. No root required.**
 
-> **Status — Public Beta (`v0.3.0-beta.2`):** Core features are working and benchmarked, but more device testing and polish are still in progress. Bug reports and device feedback are very welcome — open a [GitHub Issue](https://github.com/Evga314/Better-Mobile-Input/issues) and attach the `.txt` report exported from the **Tests** tab!
+> **Status — Public Beta (`v0.3.0-beta.3`):** Core features are working and benchmarked, but more device testing and polish are still in progress. Bug reports and device feedback are very welcome — open a [GitHub Issue](https://github.com/Evga314/Better-Mobile-Input/issues) and attach the `.txt` report exported from the **Tests** tab!
 
 > **Compatibility:** Incompatible with standalone **Click Between Frames** (`syzzi.click_between_frames`) and **CBF Lite** (`zmx.cbf-lite`), because an Android-patched CBF engine is built in. You can disable CBF at any time in the BMI menu for 100% vanilla physics with no CBF watermark.
 
@@ -50,7 +50,7 @@ Full methodology, raw numbers, and wave screenshots are documented in [`docs/BEN
 ├── docs/ARCHITECTURE.md  # System architecture, threads, DEX bridge & SimClock (EN / RU)
 ├── docs/BENCHMARKS.md    # Full benchmark methodology & comparison data (EN / RU)
 ├── about.md              # Geode Index mod description
-└── mod.json              # Geode manifest (v0.3.0-beta.2, Geode 6.2.0, GD 2.2091)
+└── mod.json              # Geode manifest (v0.3.0-beta.3, Geode 6.2.0, GD 2.2091)
 ```
 
 ---

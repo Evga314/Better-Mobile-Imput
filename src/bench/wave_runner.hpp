@@ -165,6 +165,7 @@ public:
 
 private:
     WaveRunner() = default;
+    ~WaveRunner() { stopUiWorker(); }
 
     struct ScheduledEdge {
         int64_t eventNs   = 0;

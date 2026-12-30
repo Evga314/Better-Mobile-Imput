@@ -1,6 +1,7 @@
 #include "help_popup.hpp"
 #include "widgets.hpp"
 #include "../bench/report_builder.hpp"
+#include "../core/config.hpp"
 #include <Geode/ui/ScrollLayer.hpp>
 #include <algorithm>
 #include <vector>
@@ -181,7 +182,7 @@ bool HelpPopup::initWithContent(
         hintLbl->setPosition({cardW * 0.5f, cardH - 6.f});
         card->addChild(hintLbl, 1);
 
-        auto* idMenu = CCMenu::create();
+        auto* idMenu = ScrollFriendlyMenu::create();
         idMenu->setPosition({0.f, 0.f});
         card->addChild(idMenu, 2);
 
@@ -422,6 +423,149 @@ bool SystemStatusPopup::initStatus() {
 }
 
 void SystemStatusPopup::onOk(CCObject*) {
+    this->onClose(nullptr);
+}
+
+// ==============================================================================
+// NotificationsPopup (granular toggle list for warning notifications)
+// ==============================================================================
+
+NotificationsPopup* NotificationsPopup::create() {
+    auto* ret = new NotificationsPopup();
+    if (ret && ret->initNotifications()) {
+        ret->autorelease();
+        return ret;
+    }
+    CC_SAFE_DELETE(ret);
+    return nullptr;
+}
+
+bool NotificationsPopup::initNotifications() {
+    auto win = CCDirector::sharedDirector()->getWinSize();
+    float w = std::clamp(win.width * 0.78f, 330.f, 430.f);
+    float h = std::clamp(win.height * 0.80f, 228.f, 275.f);
+
+    if (!Popup::init(w, h, "GJ_square01.png")) return false;
+
+    auto hdrFont = headerFont();
+    auto* titleLbl = CCLabelBMFont::create(tr(StrKey::NotifPopupTitle), hdrFont.c_str());
+    float titleScale = 0.56f * headerFontMul();
+    titleLbl->setScale(titleScale);
+    float maxTitleW = w - 64.f;
+    if (titleLbl->getScaledContentSize().width > maxTitleW && titleLbl->getScaledContentSize().width > 0.1f) {
+        titleLbl->setScale(titleScale * (maxTitleW / titleLbl->getScaledContentSize().width));
+    }
+    titleLbl->setPosition({w * 0.5f, h - 21.f});
+    m_mainLayer->addChild(titleLbl, 5);
+
+    auto* subLbl = makeWrappedBodyLabel(tr(StrKey::NotifPopupSub), 0.60f, w - 34.f, {195, 220, 255}, kCCTextAlignmentCenter);
+    subLbl->setPosition({w * 0.5f, h - 41.f});
+    m_mainLayer->addChild(subLbl, 5);
+
+    float scrollW = w - 26.f;
+    float scrollH = h - 98.f;
+    auto* panelBg = makeCleanPanel("square02b_001.png", {scrollW, scrollH}, {0, 0, 0}, 95);
+    panelBg->setPosition({w * 0.5f, 43.f + scrollH * 0.5f});
+    m_mainLayer->addChild(panelBg, 1);
+
+    auto* scroll = ScrollLayer::create({scrollW - 8.f, scrollH - 8.f});
+    scroll->ignoreAnchorPointForPosition(false);
+    scroll->setAnchorPoint({0.5f, 0.5f});
+    scroll->setPosition({w * 0.5f, 43.f + scrollH * 0.5f});
+    m_mainLayer->addChild(scroll, 2);
+
+    auto& cfg = bmi::core::Config::get();
+    struct RowSpec {
+        const char* settingId;
+        StrKey      titleKey;
+        StrKey      descKey;
+        bool        value;
+    };
+    const RowSpec items[4] = {
+        { "notify-desync",       StrKey::NotifOptDriftTitle,    StrKey::NotifOptDriftDesc,    cfg.notifyDesync.load() },
+        { "notify-sim-resync",   StrKey::NotifOptResyncTitle,   StrKey::NotifOptResyncDesc,   cfg.notifySimResync.load() },
+        { "notify-tps-mismatch", StrKey::NotifOptTpsTitle,      StrKey::NotifOptTpsDesc,      cfg.notifyTpsMismatch.load() },
+        { "notify-fallback",     StrKey::NotifOptFallbackTitle, StrKey::NotifOptFallbackDesc, cfg.notifyFallback.load() },
+    };
+
+    m_settingIds.clear();
+    float cardW = scrollW - 14.f;
+    std::vector<CCNode*> cards;
+    float totalH = 10.f;
+
+    for (int i = 0; i < 4; ++i) {
+        auto const& it = items[i];
+        float textW = cardW - 50.f;
+
+        auto* tLbl = makeWrappedBodyLabel(tr(it.titleKey), 0.66f, textW, {245, 248, 255});
+        tLbl->setAnchorPoint({0.f, 1.f});
+        auto* dLbl = makeWrappedBodyLabel(tr(it.descKey), 0.57f, textW, {185, 205, 232});
+        dLbl->setAnchorPoint({0.f, 1.f});
+
+        float cardH = std::max(38.f, 12.f + tLbl->getScaledContentSize().height + 3.f + dLbl->getScaledContentSize().height);
+        auto* card = CCNode::create();
+        card->setContentSize({cardW, cardH});
+        card->setAnchorPoint({0.f, 1.f});
+
+        auto* bg = makeCleanPanel("square02b_001.png", {cardW, cardH}, {22, 32, 52}, 135);
+        bg->setPosition({cardW * 0.5f, cardH * 0.5f});
+        card->addChild(bg, 0);
+
+        float y = cardH - 6.f;
+        tLbl->setPosition({9.f, y});
+        card->addChild(tLbl, 1);
+        y -= tLbl->getScaledContentSize().height + 3.f;
+        dLbl->setPosition({9.f, y});
+        card->addChild(dLbl, 1);
+
+        auto* menu = ScrollFriendlyMenu::create();
+        menu->setPosition({0.f, 0.f});
+        card->addChild(menu, 2);
+
+        auto* offSpr = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
+        auto* onSpr  = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
+        offSpr->setScale(0.68f);
+        onSpr->setScale(0.68f);
+
+        int idx = static_cast<int>(m_settingIds.size());
+        m_settingIds.push_back(it.settingId);
+        auto* tog = CCMenuItemToggler::create(offSpr, onSpr, this, menu_selector(NotificationsPopup::onNotifToggle));
+        tog->toggle(it.value);
+        tog->setTag(idx);
+        tog->setPosition({cardW - 18.f, cardH * 0.5f});
+        menu->addChild(tog);
+
+        cards.push_back(card);
+        totalH += cardH + 6.f;
+    }
+
+    float finalH = std::max(scrollH - 8.f, totalH);
+    scroll->m_contentLayer->setContentSize({scrollW - 8.f, finalH});
+    float curY = finalH - 5.f;
+    for (auto* c : cards) {
+        c->setPosition({3.f, curY});
+        scroll->m_contentLayer->addChild(c);
+        curY -= c->getScaledContentSize().height + 6.f;
+    }
+    scroll->scrollToTop();
+
+    auto* okBtn = makeCleanGdBtn(tr(StrKey::BtnOk), 78.f, 25.f, "GJ_button_01.png", this, menu_selector(NotificationsPopup::onOk), 0.48f, false);
+    okBtn->setPosition({w * 0.5f, 22.f});
+    m_buttonMenu->addChild(okBtn);
+
+    return true;
+}
+
+void NotificationsPopup::onNotifToggle(CCObject* sender) {
+    auto* tog = typeinfo_cast<CCMenuItemToggler*>(sender);
+    if (!tog) return;
+    int idx = tog->getTag();
+    if (idx < 0 || static_cast<size_t>(idx) >= m_settingIds.size()) return;
+    bool newVal = !tog->isToggled();
+    Mod::get()->setSettingValue<bool>(m_settingIds[static_cast<size_t>(idx)], newVal);
+}
+
+void NotificationsPopup::onOk(CCObject*) {
     this->onClose(nullptr);
 }
 

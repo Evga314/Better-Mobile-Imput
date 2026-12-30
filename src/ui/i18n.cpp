@@ -360,7 +360,23 @@ constexpr std::array<Entry, static_cast<size_t>(StrKey::Count)> kStrings = {{
     },
     {"BMI: Manual TPS (%.2f) != actual (%.2f). Check Auto mode", "BMI: ручной TPS (%.2f) != реальному (%.2f). Проверьте режим Авто"},
     {"BMI: Physics clock resynced %d times (check TPS / speedhack)", "BMI: рассинхрон часов физики (%d раз) - проверьте TPS / спидхак"},
-    {"UI Pipeline (Rec)", "UI-поток (Рек.)"}
+    {"UI Pipeline (Rec)", "UI-поток (Рек.)"},
+    { "Other", "Прочее" },
+    { "Other & Diagnostics", "Прочее и диагностика" },
+    { "Notifications, diagnostic logging, and additional service options.", "Настройка предупреждающих уведомлений, подробных логов и служебных параметров мода." },
+    { "Notifications", "Уведомления" },
+    { "Opens the list of warning notifications shown on pause or level exit. All warnings are enabled by default and can be toggled individually.\n\nNote: warnings never interrupt active gameplay and only appear after pausing or exiting a level.", "Открывает список предупреждающих уведомлений, которые появляются на паузе или при выходе из уровня. По умолчанию все предупреждения включены, но вы можете отключить любое из них.\n\nПримечание: уведомления никогда не мешают во время прохождения и показываются только на паузе или при выходе." },
+    { "Configure", "Настроить" },
+    { "Notifications", "Уведомления" },
+    { "Choose which warning notifications appear on pause or level exit.", "Выберите предупреждения, которые будут показываться на паузе или при выходе из уровня." },
+    { "Frame Sync Drift (VSync Anchor)", "Смещение синхронизации кадров" },
+    { "Warns if sustained VSync Anchor drift occurred during the attempt.", "Предупреждает о длительном срыве фазы VSync Anchor во время попытки." },
+    { "SimClock Physics Resyncs", "Ресинки часов физики (SimClock)" },
+    { "Warns if AndroidSimClock had to resync repeatedly (>= 5 times) in one attempt.", "Предупреждает, если AndroidSimClock был вынужден часто пересинхронизироваться (>= 5 раз за попытку)." },
+    { "Manual Custom TPS Mismatch", "Несовпадение ручного Custom TPS" },
+    { "Warns if your manual TPS setting differs from the actual game physics TPS.", "Предупреждает, если введенное вами вручную значение TPS отличается от фактического TPS игры." },
+    { "Subsystem / Driver Fallback", "Откат подсистем и драйвера" },
+    { "Warns if a hardware feature (such as VSync Anchor) falls back due to GPU driver limits.", "Предупреждает, если аппаратная функция (например, VSync Anchor) перешла в запасной режим из-за драйвера GPU." }
 }};
 
 } // namespace

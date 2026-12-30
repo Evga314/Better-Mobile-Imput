@@ -46,12 +46,13 @@ std::string getSysProp(const char* key) {
 
 const char* verdictStr(ProbeVerdict v) {
     switch (v) {
+        case ProbeVerdict::None:    return "N/A";
         case ProbeVerdict::Perfect: return "PERFECT";
         case ProbeVerdict::Green:   return "PASS (GOOD)";
-        case ProbeVerdict::Yellow: return "WARN (MODERATE)";
-        case ProbeVerdict::Red:    return "ISSUE";
-        default:                   return "N/A";
+        case ProbeVerdict::Yellow:  return "WARN (MODERATE)";
+        case ProbeVerdict::Red:     return "ISSUE";
     }
+    return "N/A";
 }
 
 template <typename StrT>
@@ -396,7 +397,11 @@ std::string buildFullReportText() {
         }
         out << ")\n";
     }
-    out << "  Mid-Step Spawns   : " << (cfg.midStepSpawnSync.load() ? "ON" : "OFF") << "\n\n";
+    out << "  Mid-Step Spawns   : " << (cfg.midStepSpawnSync.load() ? "ON" : "OFF") << "\n";
+    out << "  Notifications     : Drift=" << (cfg.notifyDesync.load() ? "ON" : "OFF")
+        << ", SimResync=" << (cfg.notifySimResync.load() ? "ON" : "OFF")
+        << ", TpsMismatch=" << (cfg.notifyTpsMismatch.load() ? "ON" : "OFF")
+        << ", Fallback=" << (cfg.notifyFallback.load() ? "ON" : "OFF") << "\n\n";
 
     out << "[Subsystems (Capability | Runtime State)]\n";
     out << status.formatSummary() << "\n";

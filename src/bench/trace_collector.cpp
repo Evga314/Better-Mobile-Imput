@@ -77,6 +77,7 @@ void TraceCollector::onReset() {
 }
 
 void TraceCollector::onRx(size_t newCount, size_t totalQueued, double nowSec) {
+    if (!isActive()) return;
     if (newCount > 0) m_rxTimes.insert(m_rxTimes.end(), newCount, nowSec);
     if (m_rxTimes.size() < totalQueued) m_rxTimes.resize(totalQueued, nowSec);
 }
@@ -88,6 +89,7 @@ void TraceCollector::onSched(size_t idx, double ts, double tSched, double frac, 
 }
 
 void TraceCollector::onConsume(int count) {
+    if (!isActive()) return;
     if (count > 0) {
         m_rxTimes.erase(m_rxTimes.begin(), m_rxTimes.begin() + std::min<size_t>(static_cast<size_t>(count), m_rxTimes.size()));
     }

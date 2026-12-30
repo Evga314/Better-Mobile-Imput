@@ -142,6 +142,22 @@ enum class StrKey : uint16_t {
     NotifTpsMismatchFmt,
     NotifSimResyncFmt,
     ModeDeliveryUi,
+    TabOther,
+    SecOther,
+    HelpSecOther,
+    LblNotifications,
+    HelpNotifications,
+    BtnConfigure,
+    NotifPopupTitle,
+    NotifPopupSub,
+    NotifOptDriftTitle,
+    NotifOptDriftDesc,
+    NotifOptResyncTitle,
+    NotifOptResyncDesc,
+    NotifOptTpsTitle,
+    NotifOptTpsDesc,
+    NotifOptFallbackTitle,
+    NotifOptFallbackDesc,
     Count
 };
 

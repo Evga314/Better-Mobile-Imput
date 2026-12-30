@@ -4,6 +4,7 @@
 #include <Geode/ui/Popup.hpp>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace bmi::ui {
 
@@ -40,6 +41,18 @@ public:
 protected:
     bool initStatus();
     void onOk(cocos2d::CCObject*);
+};
+
+class NotificationsPopup : public geode::Popup {
+public:
+    static NotificationsPopup* create();
+
+protected:
+    bool initNotifications();
+    void onNotifToggle(cocos2d::CCObject* sender);
+    void onOk(cocos2d::CCObject*);
+
+    std::vector<const char*> m_settingIds;
 };
 
 } // namespace bmi::ui

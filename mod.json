@@ -5,7 +5,7 @@
     },
     "id": "evga314.better_mobile_input",
     "name": "Better Mobile Input",
-    "version": "v0.3.0-beta.2",
+    "version": "v0.3.0-beta.3",
     "developer": "Evga314",
     "description": "Low-latency Android touch input, VSync-anchored frame pacing, built-in precision tests, and Android-tuned Click Between Frames.",
     "incompatibilities": {
@@ -83,13 +83,6 @@
                 "slider": true,
                 "slider-step": 0.05
             },
-            "enable-if": "enable-fps-limit && soft-pll"
-        },
-        "notify-desync": {
-            "type": "bool",
-            "name": "Notify on Sync Drift (Pause/Exit)",
-            "description": "Shows a brief notification on pause or level exit if sustained frame sync drift occurred during the attempt.",
-            "default": true,
             "enable-if": "enable-fps-limit && soft-pll"
         },
         "adpf-hint": {
@@ -171,7 +164,31 @@
         },
         "diag-category": {
             "type": "title",
-            "name": "Diagnostics"
+            "name": "Other & Notifications"
+        },
+        "notify-desync": {
+            "type": "bool",
+            "name": "Notify on Frame Sync Drift",
+            "description": "Shows a warning on pause or level exit if sustained VSync Anchor frame drift occurred during the attempt.",
+            "default": true
+        },
+        "notify-sim-resync": {
+            "type": "bool",
+            "name": "Notify on SimClock Resyncs",
+            "description": "Shows a warning on pause or level exit if AndroidSimClock had to resync repeatedly during the attempt.",
+            "default": true
+        },
+        "notify-tps-mismatch": {
+            "type": "bool",
+            "name": "Notify on Manual TPS Mismatch",
+            "description": "Shows a warning on pause or level exit if your manual Custom TPS value differs from the actual game TPS.",
+            "default": true
+        },
+        "notify-fallback": {
+            "type": "bool",
+            "name": "Notify on Subsystem Fallback",
+            "description": "Shows a warning if a hardware subsystem (such as VSync Anchor) falls back due to GPU driver limitations.",
+            "default": true
         },
         "debug-logging": {
             "type": "bool",

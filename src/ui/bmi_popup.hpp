@@ -34,6 +34,7 @@ private:
     void buildFramesTab(std::vector<cocos2d::CCNode*>& rows, float rowW);
     void buildCbfTab(std::vector<cocos2d::CCNode*>& rows, float rowW);
     void buildTestsTab(std::vector<cocos2d::CCNode*>& rows, float rowW);
+    void buildOtherTab(std::vector<cocos2d::CCNode*>& rows, float rowW);
 
     cocos2d::CCNode* makeSectionHeader(StrKey titleKey, StrKey helpKey, float rowW);
     cocos2d::CCNode* makeInfoNote(const std::string& text, float rowW, cocos2d::ccColor3B color = {185, 200, 225});
@@ -64,6 +65,7 @@ private:
     void onTabClicked(cocos2d::CCObject* sender);
     void onLangClicked(cocos2d::CCObject* sender);
     void onStatusBtnClicked(cocos2d::CCObject* sender);
+    void onNotificationsBtnClicked(cocos2d::CCObject* sender);
     void onToggleClicked(cocos2d::CCObject* sender);
     void onHelpClicked(cocos2d::CCObject* sender);
     void onStepClicked(cocos2d::CCObject* sender);
@@ -122,6 +124,7 @@ private:
     uint64_t m_lastProbeRev    = 0;
     bool     m_wasProbeRunning = false;
     bool     m_wasWaveBusy     = false;
+    uint8_t  m_lastNotifMask   = 0xFF;
 };
 
 } // namespace bmi::ui

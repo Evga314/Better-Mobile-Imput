@@ -293,7 +293,19 @@ public:
         return nullptr;
     }
 
+    void onExit() override {
+        if (!m_done) {
+            m_done = true;
+            this->setTag(0);
+            s_activeRuToastText.clear();
+            s_ruToastQueue.clear();
+        }
+        cocos2d::CCNode::onExit();
+    }
+
     void onToastDone() {
+        if (m_done) return;
+        m_done = true;
         this->setTag(0);
         s_activeRuToastText.clear();
         if (!s_ruToastQueue.empty()) {
@@ -302,6 +314,9 @@ public:
             renderRuToastNow(next.text, next.icon, next.durationSec);
         }
     }
+
+private:
+    bool m_done = false;
 };
 
 void renderRuToastNow(const std::string& text, geode::NotificationIcon icon, float durationSec) {

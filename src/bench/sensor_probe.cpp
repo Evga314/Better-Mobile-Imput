@@ -95,7 +95,6 @@ bool SensorProbe::start(double durationSec) {
     m_startNs     = bmi::clock::nowMonotonicNs();
     m_liveSamples = 0;
     m_pollDiv     = 0;
-    m_lastResult  = {};
     geode::log::info("BMI SensorProbe: started ({:.1f}s)", m_durationSec);
     return true;
 }

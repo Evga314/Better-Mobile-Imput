@@ -32,7 +32,7 @@ struct SensorProbeResult {
     int    deliverySamples     = 0;
 
     // Actionable recommendation
-    double       recommendedWindowMs = 1.5;
+    double       recommendedWindowMs = 0.0;
     ProbeVerdict verdict             = ProbeVerdict::None;
     std::string  summary;
 };
