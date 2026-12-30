@@ -11,7 +11,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 public final class BmiTouchBridge implements View.OnTouchListener {
-    // 1. ACTION_MOVE filter (active only during unpaused classic PlayLayer)
+    // 1. ACTION_MOVE filter (active only during unpaused classic PlayLayer) 
     public static volatile boolean dropMove = false;
     public static volatile int droppedCount = 0;
 
