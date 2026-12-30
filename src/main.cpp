@@ -47,6 +47,12 @@ $on_mod(Loaded) {
 }
 
 class $modify(BmiDirector, CCDirector) {
+    static void onModify(auto& self) {
+        if (!self.setHookPriority("cocos2d::CCDirector::drawScene", Priority::First)) {
+            log::warn("BMI: failed to set Priority::First on cocos2d::CCDirector::drawScene");
+        }
+    }
+
     void drawScene() {
         static EGLSurface s_lastSurface  = EGL_NO_SURFACE;
         static int        s_lastInterval = -1;
@@ -119,19 +125,28 @@ class $modify(BmiDirector, CCDirector) {
         }
         int drifted = pacer.updatePlayLayerActivity(nowInLevel);
         if (!nowInLevel) {
-            if (drifted > 0 && cfg.notifyDesync.load(std::memory_order_relaxed)) {
+            const bool notifyDrift  = cfg.notifyDesync.load(std::memory_order_relaxed);
+            const bool notifyResync = cfg.notifySimResync.load(std::memory_order_relaxed);
+            const bool notifyTps    = cfg.notifyTpsMismatch.load(std::memory_order_relaxed);
+            const bool notifyFallb  = cfg.notifyFallback.load(std::memory_order_relaxed);
+
+            if (drifted > 0 && notifyDrift) {
                 char msgBuf[128];
                 std::snprintf(msgBuf, sizeof(msgBuf), bmi::ui::tr(bmi::ui::StrKey::NotifSyncDriftFmt), drifted);
                 bmi::ui::showBmiToast(msgBuf, NotificationIcon::Warning, 3.0f);
             }
-            if (auto warn = status.consumeDeferredWarning(); !warn.empty()) {
-                bmi::ui::showBmiToast(warn, NotificationIcon::Warning, 4.0f);
+            for (auto warn = status.consumeDeferredWarning(); !warn.empty(); warn = status.consumeDeferredWarning()) {
+                if (notifyFallb) {
+                    bmi::ui::showBmiToast(warn, NotificationIcon::Warning, 4.0f);
+                }
             }
-            if (cfg.notifyDesync.load(std::memory_order_relaxed)) {
-                double manTps = 0.0, detTps = 240.0;
-                if (bmi::physics::CustomTpsTracker::get().consumeMismatchWarning(manTps, detTps)) {
-                    // Clear any resync warnings caused by the same manual TPS mismatch
-                    (void)bmi::physics::AndroidSimClock::get().consumeResyncWarning();
+
+            // Always drain pending warnings outside gameplay so stale counters never surface later
+            double manTps = 0.0, detTps = 240.0;
+            const bool tpsMismatch = bmi::physics::CustomTpsTracker::get().consumeMismatchWarning(manTps, detTps);
+            const int  simResyncs  = bmi::physics::AndroidSimClock::get().consumeResyncWarning();
+            if (tpsMismatch) {
+                if (notifyTps) {
                     char msgBuf[160];
                     std::snprintf(
                         msgBuf, sizeof(msgBuf),
@@ -139,15 +154,15 @@ class $modify(BmiDirector, CCDirector) {
                         manTps, detTps
                     );
                     bmi::ui::showBmiToast(msgBuf, NotificationIcon::Warning, 4.5f);
-                } else if (int resyncs = bmi::physics::AndroidSimClock::get().consumeResyncWarning(); resyncs > 0) {
-                    char msgBuf[160];
-                    std::snprintf(
-                        msgBuf, sizeof(msgBuf),
-                        bmi::ui::tr(bmi::ui::StrKey::NotifSimResyncFmt),
-                        resyncs
-                    );
-                    bmi::ui::showBmiToast(msgBuf, NotificationIcon::Warning, 4.0f);
                 }
+            } else if (simResyncs > 0 && notifyResync) {
+                char msgBuf[160];
+                std::snprintf(
+                    msgBuf, sizeof(msgBuf),
+                    bmi::ui::tr(bmi::ui::StrKey::NotifSimResyncFmt),
+                    simResyncs
+                );
+                bmi::ui::showBmiToast(msgBuf, NotificationIcon::Warning, 4.0f);
             }
         }
 

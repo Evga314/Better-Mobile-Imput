@@ -190,6 +190,14 @@ class $modify(PlayLayer) {
             this->m_clickBetweenSteps = false;
             this->m_clickOnSteps = false;
         }
+#if defined(GEODE_IS_ANDROID) && defined(BMI_EMBEDDED_CBF)
+        firstFrame = true;
+        skipUpdate = true;
+        nextInput = EMPTY_INPUT;
+        stepQueue.clear();
+        inputVector.clear();
+        bmi::physics::cbf_adapter::onLevelReset();
+#endif
         return result;
     }
 
@@ -208,10 +216,14 @@ class $modify(PlayLayer) {
 
     void resetLevel() {
         firstFrame = true;
+        skipUpdate = true;
+        nextInput = EMPTY_INPUT;
+        stepQueue.clear();
+        inputVector.clear();
+        PlayLayer::resetLevel();
 #if defined(GEODE_IS_ANDROID) && defined(BMI_EMBEDDED_CBF)
         bmi::physics::cbf_adapter::onLevelReset();
 #endif
-        PlayLayer::resetLevel();
     }
 };
 
@@ -227,7 +239,6 @@ void onFrameStart() {
 #else
     if (!precisionFix || linuxNative) currentFrameTime = getCurrentTimestamp();
 #endif
-    stepQueue = {};
     bool _bmiSkipped = false;
 
     if (softToggle
@@ -238,8 +249,26 @@ void onFrameStart() {
     {
         firstFrame = true;
         skipUpdate = true;
+        nextInput = EMPTY_INPUT;
+        stepQueue.clear();
         inputVector.clear();
         _bmiSkipped = true;
+    } else {
+        // Rescue any unexecuted inputs if the previous frame stepCount exceeded actual processCommands calls
+        std::vector<PlayerButtonCommand> rescued;
+        if (nextInput.m_timestamp != 0) {
+            rescued.push_back(nextInput);
+            nextInput = EMPTY_INPUT;
+        }
+        for (const auto& st : stepQueue) {
+            if (st.input.m_timestamp != 0) {
+                rescued.push_back(st.input);
+            }
+        }
+        stepQueue.clear();
+        if (!rescued.empty()) {
+            inputVector.insert(inputVector.begin(), rescued.begin(), rescued.end());
+        }
     }
 #if defined(GEODE_IS_ANDROID) && defined(BMI_EMBEDDED_CBF)
     bmi::physics::cbf_adapter::onFrameStart(_bmiSkipped);
@@ -249,7 +278,9 @@ void onFrameStart() {
 #include <Geode/modify/CCScheduler.hpp>
 class $modify(CCScheduler) {
     static void onModify(auto& self) {
-        (void) self.setHookPriority("CCScheduler::update", Priority::First);
+        if (!self.setHookPriority("cocos2d::CCScheduler::update", Priority::First)) {
+            geode::log::warn("BMI: failed to set Priority::First on cocos2d::CCScheduler::update");
+        }
     }
 
     void update(float dt) {
@@ -266,12 +297,11 @@ bool clickOnSteps = false;
 
 class $modify(GJBaseGameLayer) {
     static void onModify(auto& self) {
-        (void) self.setHookPriority("GJBaseGameLayer::handleButton", Priority::VeryEarly);
         (void) self.setHookPriority("GJBaseGameLayer::getModifiedDelta", Priority::VeryEarly);
         (void) self.setHookPriority("GJBaseGameLayer::update", Priority::First);
     }
 
-    double calculateSteps(float modifiedDelta, float rawGameDelta = 0.0f) {
+    double calculateSteps(double modifiedDelta, float rawGameDelta = 0.0f) {
         PlayLayer* pl = PlayLayer::get();
         if (pl) {
             const float timewarp = pl->m_gameState.m_timeWarp;
