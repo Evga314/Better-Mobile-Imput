@@ -31,3 +31,4 @@ scripts/pack_ctx.sh
 
 # Local working checklist
 TODO.md
+__pycache__/

@@ -28,6 +28,15 @@ public final class BmiTouchBridge implements View.OnTouchListener {
     private static int sEventPackets = 0;
     private static final Object sLock = new Object();
 
+    // 2b. Lightweight Live Gameplay Tap Recorder (DOWN/UP/POINTER_DOWN/POINTER_UP only)
+    public static volatile boolean liveTapActive = false;
+    private static final int MAX_LIVE_TAPS = 4096;
+    private static final long[] sLiveEvNs   = new long[MAX_LIVE_TAPS];
+    private static final long[] sLiveRecvNs = new long[MAX_LIVE_TAPS];
+    private static final int[]  sLiveAction = new int[MAX_LIVE_TAPS];
+    private static int sLiveTapCount = 0;
+    private static final Object sLiveLock = new Object();
+
     // 3. UI-thread attachment & diagnostics state
     public static volatile int applySeq = 0;
     public static volatile boolean bridgeAttached = false;
@@ -208,6 +217,43 @@ public final class BmiTouchBridge implements View.OnTouchListener {
         }
     }
 
+    public static void startLiveTapCapture() {
+        synchronized (sLiveLock) {
+            sLiveTapCount = 0;
+            liveTapActive = true;
+        }
+    }
+
+    public static void stopLiveTapCapture() {
+        synchronized (sLiveLock) {
+            liveTapActive = false;
+        }
+    }
+
+    public static long[] copyLiveEventNs() {
+        synchronized (sLiveLock) {
+            long[] out = new long[sLiveTapCount];
+            System.arraycopy(sLiveEvNs, 0, out, 0, sLiveTapCount);
+            return out;
+        }
+    }
+
+    public static long[] copyLiveRecvNs() {
+        synchronized (sLiveLock) {
+            long[] out = new long[sLiveTapCount];
+            System.arraycopy(sLiveRecvNs, 0, out, 0, sLiveTapCount);
+            return out;
+        }
+    }
+
+    public static int[] copyLiveActions() {
+        synchronized (sLiveLock) {
+            int[] out = new int[sLiveTapCount];
+            System.arraycopy(sLiveAction, 0, out, 0, sLiveTapCount);
+            return out;
+        }
+    }
+
     private static long readEventTimeNs(MotionEvent ev) {
         if (sGetEventTimeNanos != null) {
             try {
@@ -252,6 +298,63 @@ public final class BmiTouchBridge implements View.OnTouchListener {
                 if (ev != null) {
                     try {
                         ev.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+                        view.dispatchTouchEvent(ev);
+                    } finally {
+                        ev.recycle();
+                    }
+                }
+            }
+        });
+    }
+
+    // Multitouch Synthetic Injector for 2P Wave Test (ACTION_DOWN / POINTER_DOWN / POINTER_UP / UP)
+    public static boolean injectMultiTouch(
+        final View view,
+        final int action,
+        final int pointerCount,
+        final int[] pointerIds,
+        final float[] normXs,
+        final float[] normYs,
+        final long downTimeMs,
+        final long eventTimeMs
+    ) {
+        if (view == null || pointerCount <= 0 || pointerIds == null || normXs == null || normYs == null) {
+            return false;
+        }
+        final int count = Math.min(pointerCount, Math.min(pointerIds.length, Math.min(normXs.length, normYs.length)));
+        final int[] idsCopy = new int[count];
+        final float[] xsCopy = new float[count];
+        final float[] ysCopy = new float[count];
+        System.arraycopy(pointerIds, 0, idsCopy, 0, count);
+        System.arraycopy(normXs, 0, xsCopy, 0, count);
+        System.arraycopy(normYs, 0, ysCopy, 0, count);
+
+        return view.post(new Runnable() {
+            @Override
+            public void run() {
+                int w = view.getWidth();
+                int h = view.getHeight();
+                if (w <= 0 || h <= 0) return;
+                long dt = (downTimeMs > 0) ? downTimeMs : SystemClock.uptimeMillis();
+                long et = (eventTimeMs > 0) ? eventTimeMs : SystemClock.uptimeMillis();
+                MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[count];
+                MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[count];
+                for (int i = 0; i < count; i++) {
+                    props[i] = new MotionEvent.PointerProperties();
+                    props[i].id = idsCopy[i];
+                    props[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+                    coords[i] = new MotionEvent.PointerCoords();
+                    coords[i].x = w * xsCopy[i];
+                    coords[i].y = h * ysCopy[i];
+                    coords[i].pressure = 1.0f;
+                    coords[i].size = 1.0f;
+                }
+                MotionEvent ev = MotionEvent.obtain(
+                    dt, et, action, count, props, coords,
+                    0, 0, 1.0f, 1.0f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0
+                );
+                if (ev != null) {
+                    try {
                         view.dispatchTouchEvent(ev);
                     } finally {
                         ev.recycle();
@@ -310,6 +413,23 @@ public final class BmiTouchBridge implements View.OnTouchListener {
             }
             View.OnTouchListener chained = mChainedListener;
             return (chained != null) && chained.onTouch(v, event);
+        }
+
+        if (liveTapActive &&
+            (action == MotionEvent.ACTION_DOWN ||
+             action == MotionEvent.ACTION_UP ||
+             action == MotionEvent.ACTION_POINTER_DOWN ||
+             action == MotionEvent.ACTION_POINTER_UP)) {
+            long recvNs = System.nanoTime();
+            long evNs   = readEventTimeNs(event);
+            synchronized (sLiveLock) {
+                if (liveTapActive && sLiveTapCount < MAX_LIVE_TAPS) {
+                    sLiveEvNs[sLiveTapCount]   = evNs;
+                    sLiveRecvNs[sLiveTapCount] = recvNs;
+                    sLiveAction[sLiveTapCount] = action;
+                    sLiveTapCount++;
+                }
+            }
         }
 
         if (dropMove && action == MotionEvent.ACTION_MOVE) {

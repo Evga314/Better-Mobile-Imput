@@ -10,6 +10,37 @@ using namespace geode::prelude;
 
 namespace bmi::ui {
 
+namespace {
+
+// Capitalize first ASCII or UTF-8 Cyrillic letter of a card body so "Heading: text" always reads cleanly
+std::string capitalizeFirstUtf8(std::string s) {
+    if (s.empty()) return s;
+    unsigned char c0 = static_cast<unsigned char>(s[0]);
+    if (c0 >= 'a' && c0 <= 'z') {
+        s[0] = static_cast<char>(c0 - ('a' - 'A'));
+        return s;
+    }
+    if (s.size() >= 2) {
+        unsigned char c1 = static_cast<unsigned char>(s[1]);
+        // UTF-8 Cyrillic lowercase:
+        //   а..п: D0 B0 .. D0 BF -> А..П: D0 90 .. D0 9F
+        //   р..я: D1 80 .. D1 8F -> Р..Я: D0 A0 .. D0 AF
+        //   ё:    D1 91          -> Ё:    D0 81
+        if (c0 == 0xD0 && c1 >= 0xB0 && c1 <= 0xBF) {
+            s[1] = static_cast<char>(c1 - 0x20);
+        } else if (c0 == 0xD1 && c1 >= 0x80 && c1 <= 0x8F) {
+            s[0] = static_cast<char>(0xD0);
+            s[1] = static_cast<char>(c1 + 0x20);
+        } else if (c0 == 0xD1 && c1 == 0x91) {
+            s[0] = static_cast<char>(0xD0);
+            s[1] = static_cast<char>(0x81);
+        }
+    }
+    return s;
+}
+
+} // namespace
+
 HelpPopup* HelpPopup::create(
     const std::string& title,
     const std::string& description,
@@ -35,9 +66,11 @@ bool HelpPopup::initWithContent(
 ) {
     m_copyableLevelId = std::move(copyableLevelId);
     m_copyableListId  = std::move(copyableListId);
+    bool ru = (getLang() == Lang::RU);
+
     auto win = CCDirector::sharedDirector()->getWinSize();
-    float w = std::clamp(win.width * 0.72f, 300.f, 410.f);
-    float h = std::clamp(win.height * 0.72f, 200.f, 255.f);
+    float w = std::clamp(win.width * 0.78f, 320.f, 456.f);
+    float h = std::clamp(win.height * 0.80f, 214.f, 268.f);
 
     if (!Popup::init(w, h, "GJ_square01.png")) return false;
 
@@ -68,7 +101,6 @@ bool HelpPopup::initWithContent(
     std::vector<CCNode*> blocks;
     float totalH = 12.f;
 
-    // Split description on blank lines ("\n\n") into structured blocks with colored mini-headers
     auto splitParagraphs = [](const std::string& text) {
         std::vector<std::string> out;
         size_t pos = 0;
@@ -87,7 +119,7 @@ bool HelpPopup::initWithContent(
         std::string firstLine = (nl == std::string::npos) ? para : para.substr(0, nl);
         size_t colon = firstLine.find(':');
         if (colon == std::string::npos || colon == 0 || colon > 68) return false;
-        if (colon + 1 < firstLine.size() && firstLine[colon + 1] == ':') return false; // C++ '::'
+        if (colon + 1 < firstLine.size() && firstLine[colon + 1] == ':') return false;
 
         heading = firstLine.substr(0, colon);
         while (!heading.empty() && heading.back() == ' ') heading.pop_back();
@@ -102,8 +134,77 @@ bool HelpPopup::initWithContent(
         } else {
             body = restFirst;
         }
+        body = capitalizeFirstUtf8(std::move(body));
         return !heading.empty() && !body.empty();
     };
+
+    // Dynamic copyable test level card at the very top
+    if (!m_copyableLevelId.empty() || !m_copyableListId.empty()) {
+        auto* hintLbl = makeWrappedBodyLabel(tr(StrKey::LblTestLevelCard), 0.64f, contentW - 20.f, {255, 225, 115}, kCCTextAlignmentCenter);
+        hintLbl->setAnchorPoint({0.5f, 1.f});
+
+        float cardW = contentW - 4.f;
+        float cardH = 12.f + hintLbl->getScaledContentSize().height + 34.f;
+
+        auto* card = CCNode::create();
+        card->setContentSize({cardW, cardH});
+        card->setAnchorPoint({0.f, 1.f});
+
+        auto* bg = makeCleanPanel("square02b_001.png", {cardW, cardH}, {18, 34, 56}, 165);
+        bg->setPosition({cardW * 0.5f, cardH * 0.5f});
+        card->addChild(bg, 0);
+
+        hintLbl->setPosition({cardW * 0.5f, cardH - 6.f});
+        card->addChild(hintLbl, 1);
+
+        auto* idMenu = ScrollFriendlyMenu::create();
+        idMenu->setPosition({0.f, 0.f});
+        card->addChild(idMenu, 2);
+
+        bool twoLevels = (!m_copyableLevelId.empty() && !m_copyableListId.empty() && m_copyableListId != "2822551");
+        std::string lvlLabel = twoLevels
+            ? ("1P: " + m_copyableLevelId)
+            : ((ru ? "ID уровня: " : "Level ID: ") + m_copyableLevelId);
+        std::string lstLabel = twoLevels
+            ? ("2P: " + m_copyableListId)
+            : ((ru ? "ID листа: " : "List ID: ") + m_copyableListId);
+
+        bool hasBoth = (!m_copyableLevelId.empty() && !m_copyableListId.empty());
+        if (hasBoth) {
+            float gap  = 8.f;
+            float btnW = (cardW - 16.f - gap) * 0.5f;
+            auto* lvlBtn = makeCleanGdBtn(
+                lvlLabel, btnW, 24.f, "GJ_button_04.png",
+                this, menu_selector(HelpPopup::onCopyLevelId), 0.39f, false
+            );
+            lvlBtn->setPosition({8.f + btnW * 0.5f, 17.f});
+            idMenu->addChild(lvlBtn);
+
+            auto* lstBtn = makeCleanGdBtn(
+                lstLabel, btnW, 24.f, "GJ_button_04.png",
+                this, menu_selector(HelpPopup::onCopyListId), 0.39f, false
+            );
+            lstBtn->setPosition({8.f + btnW * 1.5f + gap, 17.f});
+            idMenu->addChild(lstBtn);
+        } else if (!m_copyableLevelId.empty()) {
+            auto* idBtn = makeCleanGdBtn(
+                lvlLabel, std::min(cardW - 24.f, 206.f), 24.f, "GJ_button_04.png",
+                this, menu_selector(HelpPopup::onCopyLevelId), 0.41f, false
+            );
+            idBtn->setPosition({cardW * 0.5f, 17.f});
+            idMenu->addChild(idBtn);
+        } else {
+            auto* lstBtn = makeCleanGdBtn(
+                lstLabel, std::min(cardW - 24.f, 206.f), 24.f, "GJ_button_04.png",
+                this, menu_selector(HelpPopup::onCopyListId), 0.41f, false
+            );
+            lstBtn->setPosition({cardW * 0.5f, 17.f});
+            idMenu->addChild(lstBtn);
+        }
+
+        blocks.push_back(card);
+        totalH += cardH + 10.f;
+    }
 
     auto paragraphs = splitParagraphs(description);
     for (size_t pi = 0; pi < paragraphs.size(); ++pi) {
@@ -111,7 +212,7 @@ bool HelpPopup::initWithContent(
         bool hasHeading = (pi > 0) && parseHeading(paragraphs[pi], heading, body);
 
         if (!hasHeading) {
-            auto* lbl = makeWrappedBodyLabel(paragraphs[pi], 0.70f, contentW - 8.f, {240, 244, 252});
+            auto* lbl = makeWrappedBodyLabel(paragraphs[pi], 0.68f, contentW - 8.f, {242, 246, 255});
             lbl->setAnchorPoint({0.f, 1.f});
             blocks.push_back(lbl);
             totalH += lbl->getScaledContentSize().height + 10.f;
@@ -135,10 +236,10 @@ bool HelpPopup::initWithContent(
         float cardW = contentW - 4.f;
         float textW = cardW - 14.f;
 
-        auto* hdrLbl = makeWrappedBodyLabel(heading, 0.72f, textW, hdrColor);
+        auto* hdrLbl = makeWrappedBodyLabel(heading, 0.70f, textW, hdrColor);
         hdrLbl->setAnchorPoint({0.f, 1.f});
 
-        auto* bodyLbl = makeWrappedBodyLabel(body, isTech ? 0.64f : 0.68f, textW, bodyColor);
+        auto* bodyLbl = makeWrappedBodyLabel(body, isTech ? 0.62f : 0.66f, textW, bodyColor);
         bodyLbl->setAnchorPoint({0.f, 1.f});
 
         float cardH = 12.f + hdrLbl->getScaledContentSize().height + 3.f
@@ -164,65 +265,6 @@ bool HelpPopup::initWithContent(
         totalH += cardH + 8.f;
     }
 
-    if (!m_copyableLevelId.empty() || !m_copyableListId.empty()) {
-        auto* hintLbl = makeWrappedBodyLabel(tr(StrKey::LblTestLevelCard), 0.62f, contentW - 20.f, {255, 225, 115}, kCCTextAlignmentCenter);
-        hintLbl->setAnchorPoint({0.5f, 1.f});
-
-        float cardW = contentW - 4.f;
-        float cardH = 12.f + hintLbl->getScaledContentSize().height + 32.f;
-
-        auto* card = CCNode::create();
-        card->setContentSize({cardW, cardH});
-        card->setAnchorPoint({0.f, 1.f});
-
-        auto* bg = makeCleanPanel("square02b_001.png", {cardW, cardH}, {18, 34, 56}, 165);
-        bg->setPosition({cardW * 0.5f, cardH * 0.5f});
-        card->addChild(bg, 0);
-
-        hintLbl->setPosition({cardW * 0.5f, cardH - 6.f});
-        card->addChild(hintLbl, 1);
-
-        auto* idMenu = ScrollFriendlyMenu::create();
-        idMenu->setPosition({0.f, 0.f});
-        card->addChild(idMenu, 2);
-
-        bool hasBoth = (!m_copyableLevelId.empty() && !m_copyableListId.empty());
-        if (hasBoth) {
-            float gap  = 6.f;
-            float btnW = (cardW - 14.f - gap) * 0.5f;
-            auto* lvlBtn = makeCleanGdBtn(
-                tr(StrKey::BtnCopyLevelId), btnW, 23.f, "GJ_button_02.png",
-                this, menu_selector(HelpPopup::onCopyLevelId), 0.38f, false
-            );
-            lvlBtn->setPosition({7.f + btnW * 0.5f, 16.f});
-            idMenu->addChild(lvlBtn);
-
-            auto* lstBtn = makeCleanGdBtn(
-                tr(StrKey::BtnCopyListId), btnW, 23.f, "GJ_button_05.png",
-                this, menu_selector(HelpPopup::onCopyListId), 0.38f, false
-            );
-            lstBtn->setPosition({7.f + btnW * 1.5f + gap, 16.f});
-            idMenu->addChild(lstBtn);
-        } else if (!m_copyableLevelId.empty()) {
-            auto* idBtn = makeCleanGdBtn(
-                tr(StrKey::BtnCopyLevelId), std::min(cardW - 24.f, 196.f), 23.f, "GJ_button_02.png",
-                this, menu_selector(HelpPopup::onCopyLevelId), 0.42f, false
-            );
-            idBtn->setPosition({cardW * 0.5f, 16.f});
-            idMenu->addChild(idBtn);
-        } else {
-            auto* lstBtn = makeCleanGdBtn(
-                tr(StrKey::BtnCopyListId), std::min(cardW - 24.f, 196.f), 23.f, "GJ_button_05.png",
-                this, menu_selector(HelpPopup::onCopyListId), 0.42f, false
-            );
-            lstBtn->setPosition({cardW * 0.5f, 16.f});
-            idMenu->addChild(lstBtn);
-        }
-
-        blocks.push_back(card);
-        totalH += cardH + 10.f;
-    }
-
     if (subsystem.has_value()) {
         auto st = bmi::core::StatusRegistry::get().getStatus(*subsystem);
         std::string capLine = std::string(tr(StrKey::LblCapability)) + " " + trCapability(st.capability);
@@ -231,11 +273,11 @@ bool HelpPopup::initWithContent(
         std::string rtLine = std::string(tr(StrKey::LblRuntimeState)) + " " + trRuntimeState(st.runtime);
         if (!st.runtimeDetail.empty()) rtLine += "\n  " + st.runtimeDetail;
 
-        auto* subName = makeWrappedBodyLabel(trSubsystem(*subsystem), 0.74f, contentW - 16.f, {255, 225, 110});
+        auto* subName = makeWrappedBodyLabel(trSubsystem(*subsystem), 0.70f, contentW - 16.f, {255, 225, 110});
         subName->setAnchorPoint({0.f, 1.f});
-        auto* capLbl = makeWrappedBodyLabel(capLine, 0.64f, contentW - 16.f, statusDotColor(st));
+        auto* capLbl = makeWrappedBodyLabel(capLine, 0.62f, contentW - 16.f, statusDotColor(st));
         capLbl->setAnchorPoint({0.f, 1.f});
-        auto* rtLbl = makeWrappedBodyLabel(rtLine, 0.64f, contentW - 16.f, {215, 225, 240});
+        auto* rtLbl = makeWrappedBodyLabel(rtLine, 0.62f, contentW - 16.f, {215, 225, 240});
         rtLbl->setAnchorPoint({0.f, 1.f});
 
         float cardH = 16.f + subName->getScaledContentSize().height + 5.f
@@ -286,13 +328,25 @@ bool HelpPopup::initWithContent(
 void HelpPopup::onCopyLevelId(CCObject*) {
     if (m_copyableLevelId.empty()) return;
     geode::utils::clipboard::write(m_copyableLevelId);
-    showBmiToast(tr(StrKey::NotifLevelIdCopied), NotificationIcon::Success, 2.5f);
+    bool ru = (getLang() == Lang::RU);
+    std::string msg = ru
+        ? ("ID уровня " + m_copyableLevelId + " скопирован в буфер")
+        : ("Level ID " + m_copyableLevelId + " copied to clipboard");
+    showBmiToast(msg, NotificationIcon::Success, 2.5f);
 }
 
 void HelpPopup::onCopyListId(CCObject*) {
     if (m_copyableListId.empty()) return;
     geode::utils::clipboard::write(m_copyableListId);
-    showBmiToast(tr(StrKey::NotifListIdCopied), NotificationIcon::Success, 2.5f);
+    if (m_copyableListId == "2822551") {
+        showBmiToast(tr(StrKey::NotifListIdCopied), NotificationIcon::Success, 2.5f);
+    } else {
+        bool ru = (getLang() == Lang::RU);
+        std::string msg = ru
+            ? ("ID уровня (2P) " + m_copyableListId + " скопирован в буфер")
+            : ("2P Level ID " + m_copyableListId + " copied to clipboard");
+        showBmiToast(msg, NotificationIcon::Success, 2.5f);
+    }
 }
 
 void HelpPopup::onOk(CCObject*) {
@@ -365,12 +419,12 @@ bool SystemStatusPopup::initStatus() {
 
         std::string capTxt = std::string(tr(StrKey::LblCapability)) + " " + trCapability(st.capability);
         if (!st.capDetail.empty()) capTxt += " - " + st.capDetail;
-        auto* capLbl = makeWrappedBodyLabel(capTxt, 0.62f, cardW - 22.f, statusDotColor(st));
+        auto* capLbl = makeWrappedBodyLabel(capTxt, 0.64f, cardW - 22.f, statusDotColor(st));
         capLbl->setAnchorPoint({0.f, 1.f});
 
         std::string rtTxt = std::string(tr(StrKey::LblRuntimeState)) + " " + trRuntimeState(st.runtime);
         if (!st.runtimeDetail.empty()) rtTxt += " - " + st.runtimeDetail;
-        auto* rtLbl = makeWrappedBodyLabel(rtTxt, 0.62f, cardW - 22.f, {205, 215, 232});
+        auto* rtLbl = makeWrappedBodyLabel(rtTxt, 0.64f, cardW - 22.f, {205, 215, 232});
         rtLbl->setAnchorPoint({0.f, 1.f});
 
         float cardH = 14.f + nameLbl->getScaledContentSize().height + 3.f
@@ -499,7 +553,7 @@ bool NotificationsPopup::initNotifications() {
 
         auto* tLbl = makeWrappedBodyLabel(tr(it.titleKey), 0.66f, textW, {245, 248, 255});
         tLbl->setAnchorPoint({0.f, 1.f});
-        auto* dLbl = makeWrappedBodyLabel(tr(it.descKey), 0.57f, textW, {185, 205, 232});
+        auto* dLbl = makeWrappedBodyLabel(tr(it.descKey), 0.61f, textW, {185, 205, 232});
         dLbl->setAnchorPoint({0.f, 1.f});
 
         float cardH = std::max(38.f, 12.f + tLbl->getScaledContentSize().height + 3.f + dLbl->getScaledContentSize().height);

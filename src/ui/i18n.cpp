@@ -23,360 +23,177 @@ struct Entry {
     const char* ru;
 };
 
-// Note: RU bitmap fonts cover ASCII (32-126) and Cyrillic (А-Я, а-я, Ё, ё).
-// Keep all RU strings strictly within this charset and always use polite formal "вы".
 constexpr std::array<Entry, static_cast<size_t>(StrKey::Count)> kStrings = {{
-    {"Better Mobile Input", "Better Mobile Input"},
-    {"Input", "Ввод"},
-    {"Frames", "Кадры"},
-    {"CBF", "CBF"},
-    {"Tests", "Тесты"},
-
-    {"Touch Input (No Physics Changes)", "Сенсорный ввод (без изменения физики)"},
-    {"Display & Frame Pacing", "Дисплей и темп кадров"},
-    {"Physics (Embedded CBF)", "Физика (встроенный CBF)"},
-    {"Touch Sensor Probe (5s)", "Тест сенсора касаний (5 с)"},
-    {"Synthetic Wave Engine Test", "Синтетический тест волны"},
-    {"Diagnostics & Export", "Диагностика и экспорт"},
-
-    {"Unbuffered Touch Input", "Небуферизованный ввод (Unbuffered)"},
-    {"Filter ACTION_MOVE (Classic)", "Фильтр ACTION_MOVE (классика)"},
-    {"Disable VSync (SwapInterval 0)", "Отключить VSync (SwapInterval 0)"},
-    {"Post-Swap FPS Limiter", "Post-Swap ограничитель FPS"},
-    {"Target FPS (0 = Auto Hz)", "Целевой FPS (0 = авто Гц)"},
-    {"Hardware VSync Anchor", "Аппаратная привязка к VSync"},
-    {"VSync Safety Margin (ms)", "Запас до VSync (мс)"},
-    {"Notify on Sync Drift", "Уведомлять о дрейфе синхр."},
-    {"Android ADPF Hint (API 33+)", "Android ADPF Hint (API 33+)"},
-    {"Enable Click Between Frames", "Включить Click Between Frames"},
-    {"Click on Steps (240 TPS)", "Click on Steps (240 TPS)"},
-    {"Safe Mode", "Безопасный режим (Safe Mode)"},
-    {"Android Precision Fix", "Android Precision Fix (SimClock)"},
-    {"Android Input Window (ms)", "Окно ввода Android (мс)"},
-    {"Custom TPS Support (Exp.)", "Поддержка кастомного TPS (эксп.)"},
-    {"Sync Mid-Step Spawns (Exp.)", "Синхр. Mid-Step Spawn (эксп.)"},
-    {"Debug Telemetry Logging", "Подробные логи телеметрии"},
-
-    {"0 or 30 - 2400", "0 или 30 - 2400"},
-    {"0.10 - 12.00 ms", "0.10 - 12.00 мс"},
-    {"0.0 - 20.0 ms", "0.0 - 20.0 мс"},
-    {"0 = auto-match active display refresh rate", "0 = автоматически под частоту экрана"},
-    {"Auto-disables in Platformer, Pause, Menus, Editor and Popups.", "Автоматически отключается в платформере, паузе, меню, редакторе и окнах."},
-    {"When CBF is OFF, BMI preserves 100% vanilla physics and removes the CBF watermark.", "При выключенном CBF мод сохраняет 100% ванильную физику без метки CBF."},
-    {"Warning: changing TPS is banned on leaderboards. Keep OFF for vanilla 240 TPS.", "Внимание: изменение TPS запрещено в рейтингах. Оставьте выключенным для 240 TPS."},
-
-    {"Open Sensor Test (5s)", "Открыть тест (5 с)"},
-    {"Retry", "Повторить"},
-    {"Cancel", "Отмена"},
-    {"Apply Window", "Применить окно"},
-    {"Arm Wave Test", "Запустить тест"},
-    {"Cancel Test", "Отменить тест"},
-    {"Copy Report", "Копировать отчет"},
-    {"Save .txt", "Сохранить .txt"},
-    {"Share", "Поделиться"},
-    {"System Status", "Статус систем"},
-    {"OK", "ОК"},
-
-    {"37.3 / 37.3 ms", "37.3 / 37.3 мс"},
-    {"12.5 / 12.5 (240)", "12.5 / 12.5 (240)"},
-    {"7.3 / 7.3 ms", "7.3 / 7.3 мс"},
-    {"Custom", "Свой"},
-    {"Ideal (0 ms)", "Идеал (0 мс)"},
-    {"Sensor Profile", "Профиль сенс."},
-    {"Hold (ms)", "Удерж. (мс)"},
-    {"Rel. (ms)", "Пауза (мс)"},
-    {"Cycles", "Циклы"},
-    {"1-500 (1 ns)", "1-500 (1 нс)"},
-    {"1-500 (1 ms)", "1-500 (1 мс)"},
-    {"5 - 2000", "5 - 2000"},
-    {"BMI: Sync drift detected (%d frames)", "BMI: зафиксирован дрейф синхронизации (%d кадров)"},
-    {"Share dialog opened", "Открыто окно Поделиться"},
-    {"Failed to open Android Share dialog", "Не удалось открыть окно Поделиться"},
-    {"Test Level & List (tap to copy ID):", "Тестовый уровень и лист (нажмите, чтобы скопировать ID):"},
-    {"Level ID: 154686609", "ID уровня: 154686609"},
-    {"List ID: 2822551", "ID листа: 2822551"},
-    {"Level ID 154686609 copied to clipboard", "ID уровня 154686609 скопирован в буфер"},
-    {"List ID 2822551 copied to clipboard", "ID листа 2822551 скопирован в буфер"},
-    {"Touch inside the dark area below and slide your finger smoothly for 5 seconds.", "Коснитесь темной области ниже и плавно водите пальцем 5 секунд."},
-    {"Touch & slide here to start (5s)", "Коснитесь и водите здесь (старт 5 с)"},
-    {"Finger lifted - touch and keep sliding...", "Палец отпущен - коснитесь и продолжайте водить..."},
-    {"Time left: %.1fs | Samples: %d (%s)", "Осталось: %.1f с | Сэмплов: %d (%s)"},
-
-    {"Measures raw touchscreen polling rate (Hz), batching ratio, and Kernel -> UI touch delay in a dedicated 5s test window, then calculates a safe Input Window.", "Измеряет реальную частоту опроса сенсора (Гц), группировку пакетов и задержку доставки касаний в отдельном окне (5 с), после чего подбирает безопасное Окно ввода."},
-    {"Move finger across screen... %.1fs | samples: %d", "Водите пальцем по экрану... %.1f с | сэмплов: %d"},
-    {"Injects timed virtual clicks into a test level. Tap the blue 'i' above for mode details.", "Подает точные виртуальные клики в тестовый уровень. Нажмите синюю кнопку 'i' выше для подробностей о режимах."},
-    {"ARMED: close this menu and unpause inside an open wave level.", "ГОТОВ: закройте это окно и снимите паузу в открытом коридоре волны."},
-    {"Warming up SimClock & FramePacer (0.5s)...", "Прогрев SimClock и FramePacer (0.5 с)..."},
-    {"Running test: %d / %d edges...", "Идет тест: %d / %d событий..."},
-
-    {"Help: ", "Справка: "},
-    {"System & Hardware Status", "Статус подсистем и устройства"},
-    {"Hardware / OS:", "Устройство / ОС:"},
-    {"Current state:", "Текущий режим:"},
-    {"Live Display & Frame Pacing", "Дисплей и темп кадров"},
-    {"Live Touch & Input Telemetry", "Телеметрия ввода и касаний"},
-    {"No results yet. Run the test above.", "Результатов пока нет. Запустите тест выше."},
-
-    {"Diagnostic report copied to clipboard", "Диагностический отчет скопирован в буфер"},
-    {"Report saved: ", "Отчет сохранен: "},
-    {"Failed to save diagnostic report", "Не удалось сохранить отчет"},
-    {"Applied recommended Input Window: ", "Применено рекомендованное окно ввода: "},
-    {"Touch Bridge is not ready on this device", "Мост касаний не готов на этом устройстве"},
-    {"Wave test armed! Close menu and resume an open wave level.", "Тест волны готов! Закройте меню и продолжите игру в коридоре волны."},
-
-    // Help bodies (Variant 2: clear player-facing explanation + balance + Technical API/Android details)
-    {
-        "Delivers your finger touches straight to the game as soon as the touchscreen reports them, removing the artificial VSync grouping delay.\n\n"
-        "Effect: noticeably lowers touch latency and input spread without changing game physics.\n\n"
-        "Technical: calls View.requestUnbufferedDispatch(InputDevice.SOURCE_ANY) on DecorView and GLSurfaceView. Requires Android 11+ (API 30+); unavailable on Android 8-10.",
-
-        "Передает ваши касания в игру сразу после срабатывания сенсора, убирая системную задержку группировки по кадрам (VSync batching).\n\n"
-        "Эффект: заметно снижает задержку и разброс регистрации касаний без какого-либо изменения физики игры.\n\n"
-        "Технически: вызывает View.requestUnbufferedDispatch(InputDevice.SOURCE_ANY) для DecorView и GLSurfaceView. Требует Android 11+ (API 30+); на Android 8-10 недоступно."
-    },
-    {
-        "Filters out redundant finger-slide updates while you are holding or tapping in an unpaused Classic level, reducing input-queue noise and micro-stutters on high-polling screens (240-2000 Hz).\n\n"
-        "Safety: automatically turns OFF in Platformer, Pause, Menus, Editor, and Popups so swiping and UI controls work normally.\n\n"
-        "Technical: intercepts MotionEvent.ACTION_MOVE inside the in-memory BmiTouchBridge (OnTouchListener on GLSurfaceView) while chaining any existing listener. Requires Android 8.0+ (API 26+, InMemoryDexClassLoader).",
-
-        "Отсекает лишние события микро-сдвига пальца во время активной игры в классическом уровне, снижая шум в очереди ввода и риск микрофризов на сенсорах 240-2000 Гц.\n\n"
-        "Важно: фильтр автоматически отключается в платформере, паузе, меню, редакторе и всплывающих окнах - свайпы и интерфейс работают как обычно.\n\n"
-        "Технически: перехватывает MotionEvent.ACTION_MOVE в Java-мосте BmiTouchBridge (OnTouchListener на GLSurfaceView) с сохранением цепочки сторонних слушателей. Требует Android 8.0+ (API 26+, InMemoryDexClassLoader)."
-    },
-    {
-        "Turns off blocking triple-buffered VSync so rendered frames are no longer stuck waiting in the display queue.\n\n"
-        "Effect: removes 1-2 frames of visual latency and prevents sudden half-rate FPS drops. Recommended ON together with Post-Swap FPS Limiter.\n\n"
-        "Technical: calls eglSwapInterval(display, 0) on the active EGLSurface. Supported on almost all Android OpenGL ES drivers (Android 6+, API 23+), though some vendor overlays may override swap interval.",
-
-        "Отключает блокирующий тройной буфер VSync, чтобы готовые кадры не стояли в лишней очереди перед выводом на экран.\n\n"
-        "Эффект: убирает 1-2 кадра визуальной задержки и защищает от резкого падения FPS вдвое. Рекомендуется держать включенным вместе с Post-Swap ограничителем FPS.\n\n"
-        "Технически: вызывает eglSwapInterval(display, 0) для активной EGLSurface. Работает на большинстве драйверов Android (API 23+), но редкие системные оверлеи могут ограничивать интервал принудительно."
-    },
-    {
-        "Spaces out frames right after each frame is submitted to the GPU instead of sleeping before rendering. Because the game wakes up just before drawing, your touches are processed immediately instead of sitting behind limiter sleep.\n\n"
-        "Technical: hooks the libEGL.so eglSwapBuffers dispatch slot on arm64-v8a and paces via CLOCK_MONOTONIC + prctl(PR_SET_TIMERSLACK, 1) with a short hybrid spin tail. Falls back to pre-drawScene pacing if the EGL slot is read-only.",
-
-        "Выполняет ожидание кадра сразу после отправки предыдущего кадра на экран, а не перед началом отрисовки. Благодаря этому ваши касания обрабатываются сразу в начале кадра и не задерживаются во сне ограничителя.\n\n"
-        "Технически: перехватывает диспетчер eglSwapBuffers в libEGL.so (arm64-v8a) и отмеряет интервал через CLOCK_MONOTONIC + prctl(PR_SET_TIMERSLACK, 1) с коротким спин-хвостом. При недоступности слота переключается на резервный режим перед drawScene."
-    },
-    {
-        "Sets the frame rate limit for the Post-Swap FPS Limiter.\n\n"
-        "Advice: leave at 0 (Auto Hz) so BMI automatically tracks your active screen refresh rate (60, 90, 120, 144, 165, 185 Hz) and keeps Hardware VSync Anchor locked. Or enter any fixed value from 30 to 2400 FPS.\n\n"
-        "Technical: live screen period is polled every 250 ms via EGL_COMPOSITE_INTERVAL_ANDROID (with Display.getRefreshRate() fallback). Hardware VSync Anchor automatically pauses when fixed Target FPS differs from screen Hz by more than 5%.",
-
-        "Задает целевую частоту кадров для Post-Swap ограничителя.\n\n"
-        "Совет: оставьте 0 (авто Гц), чтобы мод автоматически подстраивался под текущую частоту экрана (60, 90, 120, 144, 165, 185 Гц) и держал активной аппаратную привязку к VSync. Также вы можете указать фиксированное значение от 30 до 2400 FPS.\n\n"
-        "Технически: реальный период экрана опрашивается раз в 250 мс через EGL_COMPOSITE_INTERVAL_ANDROID (резерв: Display.getRefreshRate()). При отличии фиксированного FPS от частоты экрана более чем на 5% якорь VSync ставится на паузу."
-    },
-    {
-        "Locks frame wakeups to the exact hardware moment your display compositor latches each frame, giving the lowest and most consistent visual delay possible.\n\n"
-        "Behavior: automatically pauses if Target FPS differs from screen Hz or Disable VSync is OFF, and resumes automatically once conditions match.\n\n"
-        "Technical: uses EGL_ANDROID_get_frame_timestamps (eglGetNextFrameIdANDROID, EGL_COMPOSITION_LATCH_TIME_ANDROID, EGL_DISPLAY_PRESENT_TIME_ANDROID). Requires Android 8.0+ (API 26+) and GPU driver support; falls back to fixed-FPS pacing if unsupported.",
-
-        "Привязывает пробуждение потока рендера к точному моменту аппаратного захвата кадра дисплеем, обеспечивая минимальную и максимально ровную визуальную задержку.\n\n"
-        "Поведение: автоматически ставится на паузу, если Целевой FPS не совпадает с частотой экрана или выключено отключение VSync, и сам возвращается в работу при совпадении условий.\n\n"
-        "Технически: использует EGL_ANDROID_get_frame_timestamps (eglGetNextFrameIdANDROID, EGL_COMPOSITION_LATCH_TIME_ANDROID, EGL_DISPLAY_PRESENT_TIME_ANDROID). Требует Android 8.0+ (API 26+) и поддержки в GPU-драйвере; иначе работает обычный фиксированный ограничитель."
-    },
-    {
-        "Safety time cushion before the display latches a finished frame (0.10 - 12.00 ms, default 1.25 ms).\n\n"
-        "Balance: lower values shave off display latency, but going too low causes missed display slots (Latch Miss) and micro-stutters on heavy levels. Higher values add stability headroom on demanding levels or 60 Hz screens.\n\n"
-        "Technical: wake target is computed as nextLatch - (emaWorkMs + safetyMarginMs), where emaWorkMs tracks live CPU+GPU frame time from wakeup to EGL_RENDERING_COMPLETE_TIME_ANDROID.",
-
-        "Целевой запас времени до аппаратного захвата готового кадра дисплеем (0.10 - 12.00 мс, по умолчанию 1.25 мс).\n\n"
-        "Баланс: меньшее значение снижает визуальную задержку, но слишком низкий запас вызывает пропуски слота (Latch Miss) и микроподтормаживания на тяжелых уровнях. Большее значение дает надежный запас на 60 Гц и тяжелых объектах.\n\n"
-        "Технически: время пробуждения считается как nextLatch - (emaWorkMs + safetyMarginMs), где emaWorkMs отслеживает реальное время CPU+GPU до EGL_RENDERING_COMPLETE_TIME_ANDROID."
-    },
-    {
-        "Shows a brief warning toast only when you pause or exit a level if sustained display sync drift happened during your attempt. Never appears during active gameplay.\n\n"
-        "Advice: if you see this warning repeatedly, raise VSync Safety Margin by +0.25 to +0.50 ms.\n\n"
-        "Technical: counts consecutive active-PlayLayer frames where latch wait exceeds 85% of a frame period under normal render load (streak >= 8 frames).",
-
-        "Показывает краткое уведомление после паузы или выхода из уровня, если во время попытки произошел устойчивый дрейф синхронизации кадров. Никогда не мешает во время самой игры.\n\n"
-        "Совет: если уведомление появляется регулярно, увеличьте Запас до VSync на +0.25..0.50 мс.\n\n"
-        "Технически: фиксирует серии активных кадров в PlayLayer, где ожидание до защелкивания превышает 85% периода кадра при нормальной нагрузке (от 8 кадров подряд)."
-    },
-    {
-        "Optional hint telling the Android CPU scheduler how long each game frame takes to render, helping keep CPU clocks responsive on demanding levels.\n\n"
-        "Balance: can reduce frame drops on heavy levels, but may slightly increase battery usage or warmth on some devices (OFF by default).\n\n"
-        "Technical: uses Android ADPF (APerformanceHintManager / APerformanceHint_createSession / reportActualWorkDuration in libandroid.so) bound to GLThread tid. Requires Android 13+ (API 33+) and PowerHAL support.",
-
-        "Опциональная подсказка планировщику Android, сообщающая реальное время отрисовки каждого кадра, чтобы процессор не сбрасывал частоты на тяжелых уровнях.\n\n"
-        "Баланс: помогает уменьшить просадки FPS в нагруженных сценах, но на части устройств может чуть повысить нагрев и расход батареи (по умолчанию выключено).\n\n"
-        "Технически: использует Android ADPF (APerformanceHintManager / APerformanceHint_createSession / reportActualWorkDuration в libandroid.so) для потока GLThread. Требует Android 13+ (API 33+) и поддержку PowerHAL."
-    },
-    {
-        "Enables the embedded Click Between Frames engine (original mod by syzzi) enhanced with our Android-specific timing fixes and extensions. Registers inputs at sub-tick precision between frames instead of waiting for the next 240 TPS step.\n\n"
-        "Vanilla option: turn OFF at any time to keep only BMI touch/frame optimizations with 100% vanilla physics and no CBF watermark.\n\n"
-        "Technical: based on syzzi/Click-Between-Frames v1.5.2, integrated via cbf_adapter with AndroidSimClock, CustomTpsTracker, and MidStepSpawnSync.",
-
-        "Включает встроенный сторонний движок Click Between Frames (оригинальный мод от syzzi) с нашими доработками и исправлениями под Android. Регистрирует нажатия с субтиковой точностью между кадрами вместо ожидания следующего тика 240 TPS.\n\n"
-        "Ванильный режим: вы можете отключить эту опцию в любой момент - останутся только оптимизации ввода и кадров BMI, 100% ванильная физика и исчезнет метка CBF.\n\n"
-        "Технически: основан на syzzi/Click-Between-Frames v1.5.2 и подключен через cbf_adapter с модулями AndroidSimClock, CustomTpsTracker и MidStepSpawnSync."
-    },
-    {
-        "Snaps all inputs to standard 240 TPS physics step boundaries while keeping BMI's low-latency input pipeline active.\n\n"
-        "Effect: physics behave identically to vanilla Geometry Dash 2.2 (and no CBF watermark is shown), while still benefiting from Unbuffered Touch and Frame Pacing.\n\n"
-        "Technical: drains queued sub-steps at the start of GJBaseGameLayer::processCommands instead of splitting PlayerObject::update mid-step.",
-
-        "Привязывает все нажатия к границам стандартных физических тиков 240 TPS при сохранении оптимизаций ввода и кадров BMI.\n\n"
-        "Эффект: физика полностью эквивалентна ванильной Geometry Dash 2.2 (метка CBF не отображается), но сохраняются плюсы от Unbuffered Touch и конвейера кадров.\n\n"
-        "Технически: обрабатывает очередь нажатий на границе GJBaseGameLayer::processCommands без субтикового разбиения PlayerObject::update."
-    },
-    {
-        "Blocks level completion progress and stats from being saved on rated (starred) levels while CBF is active. Useful for practicing without submitting CBF completions.\n\n"
-        "Technical: temporarily sets PlayLayer::m_isTestMode = true during levelComplete() and skips GJGameLevel::savePercentage / showNewBest when CBF is ON.",
-
-        "Блокирует сохранение прогресса и статистики на оцененных (rated) уровнях, пока включен CBF. Удобно для тренировок без сохранения прохождений с CBF.\n\n"
-        "Технически: временно выставляет PlayLayer::m_isTestMode = true внутри levelComplete() и пропускает GJGameLevel::savePercentage и showNewBest при активном CBF."
-    },
-    {
-        "Fixes sub-tick drift and boundary jitter specific to Android by replacing raw frame-delta interpolation with a monotonic simulation clock.\n\n"
-        "Recommendation: keep ON on all Android devices when using CBF.\n\n"
-        "Technical: anchors AndroidSimClock to CLOCK_MONOTONIC and PlayLayer::m_extraDelta. Uses nanosecond kernel touch timestamps on Android 14+ (API 34+, MotionEvent.getEventTimeNanos) and 1 ms timestamps on Android 6-13 (API 23-33).",
-
-        "Устраняет специфический для Android дрифт и дрожание субтиковых нажатий, заменяя грубую интерполяцию между кадрами на точные монотонные часы симуляции.\n\n"
-        "Совет: держите включенным на всех Android-устройствах при игре с CBF.\n\n"
-        "Технически: привязывает AndroidSimClock к CLOCK_MONOTONIC и PlayLayer::m_extraDelta. На Android 14+ (API 34+, MotionEvent.getEventTimeNanos) использует наносекундные метки ядра, на Android 6-13 (API 23-33) - шаг 1 мс."
-    },
-    {
-        "Buffer time window before physics step evaluation so touches arriving from Android are not cut off at the tick boundary (0.0 - 20.0 ms, default 0.0 ms).\n\n"
-        "Fast devices (240 TPS): on flagships and modern phones with unbuffered touch, SimClock's built-in half-step margin (~2.08 ms) is usually enough even at 0.0 ms for the lowest possible latency.\n\n"
-        "When to raise it: on devices with touch batching or slower delivery, when playing at high TPS (1000+ TPS where the half-step margin shrinks), or if the Wave Test shows noticeable clamping (> 0.5%). Run the 5s Sensor Probe and tap Apply Window for your device.\n\n"
-        "Technical: shifts AndroidSimClock targetEnd back by inputWindowMs to absorb Kernel -> UI -> GLThread delivery latency. Requires Android Precision Fix.",
-
-        "Буферное окно времени перед расчетом физического шага, чтобы касания из системы успевали прийти без обрезания по границе тика (0.0 - 20.0 мс, по умолчанию 0.0 мс).\n\n"
-        "Мощные устройства (240 TPS): на флагманах и быстрых смартфонах с небуферизованным тачем встроенного запаса полтика (~2.08 мс) обычно хватает уже при 0.0 мс - так вы получаете минимальную задержку отклика.\n\n"
-        "Когда стоит увеличить: на устройствах с батчингом или медленной доставкой касаний, при игре на высоком TPS (1000+ TPS, где запас полтика сжимается) или если тест волны показывает Clamped > 0.5%. Пройдите 5-секундный тест сенсора и нажмите Применить окно.\n\n"
-        "Технически: смещает границу AndroidSimClock targetEnd назад на inputWindowMs, компенсируя время доставки Kernel -> UI -> GLThread. Требует Android Precision Fix."
-    },
-    {
-        "NOT a built-in TPS bypass. This option does not change game TPS - it only ensures CBF calculates sub-tick clicks accurately when an external mod alters TPS.\n\n"
-        "Warning: altering game TPS is considered cheating on leaderboards and Demonlist. Keep OFF for standard 240 TPS play.\n\n"
-        "Technical: CustomTpsTracker measures actual processCommands ticks per modifiedDelta (30-10000 TPS, 0.01 precision, locks in 2 frames) or uses your manual TPS value from frame 0, re-anchoring SimClock automatically.",
-
-        "Это НЕ встроенный TPS-байпас. Опция сама не меняет TPS игры - она лишь позволяет CBF точно рассчитывать клики, если TPS изменен сторонним модом.\n\n"
-        "Внимание: изменение TPS игры считается читом в рейтингах и списках (Demonlist). Для обычной игры на ванильных 240 TPS оставьте опцию выключенной.\n\n"
-        "Технически: CustomTpsTracker измеряет реальное число тиков processCommands на modifiedDelta (30-10000 TPS, точность 0.01, захват за 2 кадра) либо использует заданный вами вручную TPS с 1-го кадра, автоматически перепривязывая SimClock."
-    },
-    {
-        "Fixes specific CBF physics and trigger bugs related to delayed Spawn triggers (such as desynced setups or broken trigger order in complex levels).\n\n"
-        "How it works: if a mid-step CBF click queues a delayed Spawn trigger, it is deferred to the next tick so Move/Rotate and Spawn triggers execute in vanilla order.\n\n"
-        "Technical: hooks GJEffectManager::updateSpawnTriggers(float) and buffers newly added m_spawnTriggerActions entries created during mid-step PlayLayer::handleButton.",
-
-        "Нужно для исправления некоторых ошибок физики и триггеров CBF, связанных с отложенными Spawn-триггерами (когда в сложных уровнях ломается порядок срабатывания).\n\n"
-        "Как работает: если субтиковый клик CBF ставит в очередь отложенный Spawn, он переносится на следующий тик, чтобы Move/Rotate и Spawn выполнялись в ванильном порядке.\n\n"
-        "Технически: перехватывает GJEffectManager::updateSpawnTriggers(float) и временно буферизует новые элементы m_spawnTriggerActions, добавленные внутри субтикового PlayLayer::handleButton."
-    },
-    {
-        "Controls continuous logging of frame pacing telemetry (sync status, Latch Miss, slow frames, queue drains, ACTION_MOVE filter toggles) into the Geode log during normal gameplay.\n\n"
-        "Note: summaries of completed Sensor Probe and Wave Engine tests are always recorded to the Geode log automatically, even when this setting is OFF.\n\n"
-        "Technical: writes diagnostic lines via geode::log::info/warn without impacting active frame pacing when OFF.",
-
-        "Управляет постоянной записью телеметрии кадров (статус синхронизации, Latch Miss, медленные кадры, сбросы очереди, переключения фильтра ACTION_MOVE) в лог Geode во время обычной игры.\n\n"
-        "Примечание: итоги завершенных тестов сенсора и волны записываются в лог Geode автоматически, даже если эта опция выключена.\n\n"
-        "Технически: выводит служебные сообщения через geode::log::info/warn; в выключенном состоянии не создает лишнего шума в логе."
-    },
-
-    // Section-level help articles
-    {
-        "Optimizes how Android delivers your physical touches to Geometry Dash without altering physics.\n\n"
-        "Unbuffered Touch removes VSync batching, while the ACTION_MOVE filter reduces queue spam in classic levels (automatically off in platformer, menus, and editor). The bottom card shows live input status, dropped move count, and your last sensor probe.\n\n"
-        "Technical: combines View.requestUnbufferedDispatch (API 30+) and the in-memory Java BmiTouchBridge (API 26+, InMemoryDexClassLoader).",
-
-        "Оптимизирует доставку ваших физических касаний от сенсора Android в Geometry Dash без какого-либо вмешательства в физику.\n\n"
-        "Небуферизованный ввод убирает VSync-группировку, а фильтр ACTION_MOVE снижает шум очереди в классических уровнях (автоматически выключается в платформере, меню и редакторе). Нижняя карточка показывает живую телеметрию ввода.\n\n"
-        "Технически: объединяет View.requestUnbufferedDispatch (API 30+) и Java-мост BmiTouchBridge в памяти (API 26+, InMemoryDexClassLoader)."
-    },
-    {
-        "Controls visual responsiveness and frame pacing stability.\n\n"
-        "Recommended setup: for the lowest, cleanest display latency, keep Disable VSync ON, Post-Swap FPS Limiter ON, Target FPS = 0 (Auto Hz), and Hardware VSync Anchor ON. The bottom card tracks live refresh rate, a2p/l2p delay, queue wait, and frame overruns.\n\n"
-        "Technical: uses eglSwapInterval(0), arm64 libEGL.so post-swap hook, EGL_COMPOSITE_INTERVAL_ANDROID (250 ms poll), EGL_ANDROID_get_frame_timestamps (API 26+), and optional ADPF (API 33+).",
-
-        "Отвечает за визуальный отклик и стабильность конвейера кадров.\n\n"
-        "Оптимальная связка: для минимальной задержки картинки оставьте Отключить VSync = ВКЛ, Post-Swap ограничитель = ВКЛ, Целевой FPS = 0 (авто Гц) и Аппаратная привязка к VSync = ВКЛ. Внизу отображается живая телеметрия экрана и задержек.\n\n"
-        "Технически: использует eglSwapInterval(0), post-swap хук libEGL.so (arm64), опрос EGL_COMPOSITE_INTERVAL_ANDROID (250 мс), EGL_ANDROID_get_frame_timestamps (API 26+) и опциональный ADPF (API 33+)."
-    },
-    {
-        "Configures the embedded Click Between Frames engine (originally created by syzzi) with our Android timing fixes and extensions.\n\n"
-        "Keep Android Precision Fix ON and calibrate Input Window using the 5s Sensor Probe so sub-tick clicks stay sharp with 0% clamping. You can switch to vanilla-equivalent Click on Steps (240 TPS) or turn CBF OFF completely for 100% vanilla physics.\n\n"
-        "Technical: built on syzzi/Click-Between-Frames v1.5.2 + AndroidSimClock (CLOCK_MONOTONIC + extraDelta), CustomTpsTracker, and MidStepSpawnSync.",
-
-        "Настройки встроенного движка Click Between Frames (оригинальный мод от syzzi) с нашими доработками и исправлениями под Android.\n\n"
-        "Держите включенным Android Precision Fix и подберите Окно ввода через 5-секундный тест сенсора, чтобы убрать обрезание кликов (0% clamped). При желании можно включить Click on Steps (240 TPS) или полностью отключить CBF ради 100% ванильной физики.\n\n"
-        "Технически: база syzzi/Click-Between-Frames v1.5.2 + AndroidSimClock (CLOCK_MONOTONIC + extraDelta), CustomTpsTracker и MidStepSpawnSync."
-    },
-    {
-        "Measures your real touchscreen polling rate (Hz), batching ratio, and Kernel -> UI touch delivery latency over 5 seconds.\n\n"
-        "How to read: Batch Ratio near 1.00x means touches arrive 1:1 immediately; values above 1.35x mean Android is grouping touches per frame. Tap Apply Window afterward to set a safe Input Window with headroom for UI -> GLThread delivery.\n\n"
-        "Technical: samples MotionEvent timestamps inside BmiTouchBridge (65536-sample buffer). Uses getEventTimeNanos() on Android 14+ (API 34+) and millisecond getEventTime() on Android 8-13 (API 26-33). Requires Android 8.0+ (API 26+).",
-
-        "Измеряет реальную частоту опроса вашего сенсора (Гц), коэффициент группировки (Batch Ratio) и задержку доставки касания за 5 секунд.\n\n"
-        "Как читать результат: Batch Ratio около 1.00x означает мгновенную доставку 1:1; выше 1.35x - система копит касания пачками до кадра. После теста нажмите Применить окно, чтобы выставить безопасное Окно ввода с запасом на переброс UI -> GLThread.\n\n"
-        "Технически: записывает до 65536 сэмплов в BmiTouchBridge. Использует MotionEvent.getEventTimeNanos() на Android 14+ (API 34+) и миллисекундный getEventTime() на Android 8-13 (API 26-33). Требует Android 8.0+ (API 26+)."
-    },
-    {
-        "Runs an automated virtual-click wave test inside an open wave corridor (do not touch the screen during the test). Use the main test level (ID: 154686609) or the test list (ID: 2822551) below.\n\n"
-        "How to read results:\n"
-        "- Input & Frames are evaluated separately: heavy-level FPS drops only affect Frames, not Input.\n"
-        "- Click Error (ms) & UP/DN p95: actual click timing error in physics (trimmed of first/last edge). Good: <= 0.35 ms, Bias <= 0.25 ms. With Click on Steps (240 TPS) on non-multiple presets (like 37.3 ms), ~2-4 ms jitter is expected.\n"
-        "- Wave Wobble & Drift (blocks): Wobble is peak scatter around the flight line (Good: <= 0.10 bl). Drift is vertical drift per up to 200 clicks (Good: <= 0.15 bl; hidden when Hold != Release).\n"
-        "- Clamped & Resyncs: GOOD allows up to 0.5% minor clamps (max err <= 0.35 ms, 0 resyncs), which is completely unnoticeable in real gameplay. Raise Input Window if Clamped > 0.5%.\n"
-        "- Frames (FPS avg / min) & VSync Miss: GOOD is avg >= 97% of target/Hz, Overruns <= 1%, VSync Miss <= 1%.\n"
-        "- Statuses: GOOD is the practical target for everyday play. PERFECT is a strict stress-test badge requiring 0 clamped, 0 resyncs, 0 VSync misses, 0 overruns, and >= 99% target FPS.\n\n"
-        "Delivery modes:\n"
-        "- UI Pipeline (Recommended): the most objective test of real click stability. Injects real Android MotionEvents from a background thread through the UI Thread, BmiTouchBridge, and Cocos2dxGLSurfaceView into GLThread. Note: Android MotionEvent.obtain() uses whole-millisecond (1 ms) timestamps, so hold/release durations are rounded to whole ms in this mode.\n"
-        "- Ideal (0 ms): direct Virtual Kernel injection (1 ns precision on Android 14+) for pure SimClock & physics math.\n"
-        "- Sensor Profile: Virtual Kernel injection (1 ns on Android 14+) with simulated [p50..p95] delay from your 5s Sensor Probe to test Input Window.",
-
-        "Проводит автоматический тест виртуальных нажатий в открытом коридоре волны (не касайтесь экрана во время теста). Вы можете использовать основной тестовый уровень (ID: 154686609) или лист с тестами ниже (ID: 2822551).\n\n"
-        "Как читать результаты и настраивать мод:\n"
-        "- Ввод и Кадры оцениваются отдельно: просадка FPS на тяжелом уровне влияет только на статус Кадров, а не Ввода.\n"
-        "- Ошибка клика (мс) и UP/DN p95: реальная погрешность длительности кликов в физике (без крайних кликов). Норма: <= 0.35 мс, перекос (Bias) <= 0.25 мс. При включенном Click on Steps (240 TPS) на некратных пресетах (37.3 мс) разброс 2-4 мс является ожидаемым.\n"
-        "- Болтанка и Увод (блоки): Болтанка - разброс пиков вокруг линии полета (норма <= 0.10 бл.). Увод - смещение за 200 кликов (норма <= 0.15 бл.; скрыт, если удержание != отпусканию).\n"
-        "- Обрезано (Clamped) и Ресинки: для статуса ОТЛИЧНО допускается до 0.5% микрообрезаний (max <= 0.35 мс, 0 ресинков) - в реальной игре это незаметно. Если Clamped > 0.5%, увеличьте Окно ввода во вкладке CBF.\n"
-        "- Кадры (FPS средн. / мин.) и Промахи VSync: норма (ОТЛИЧНО) - средн. FPS >= 97% от цели/Гц, превышения (Overruns) <= 1%, промахи VSync <= 1%.\n"
-        "- Статусы: ОТЛИЧНО - полноценная норма для обычной игры. ИДЕАЛЬНО - строгий значок для проверки пределов устройства: строго 0 обрезаний, 0 ресинков, 0 промахов VSync, 0 превышений кадра и FPS >= 99% цели.\n\n"
-        "Режимы доставки:\n"
-        "- UI-поток (Рекомендуется): самый объективный тест реальной стабильности кликов. Подает настоящие Android MotionEvent из фонового потока через UI-поток, BmiTouchBridge и Cocos2dxGLSurfaceView в GLThread. Важно: API Android MotionEvent.obtain() работает только с целыми миллисекундами (1 мс), поэтому длительность удержания и паузы в этом режиме округляется до целых мс.\n"
-        "- Идеал (0 мс): прямая инъекция Virtual Kernel (точность 1 нс на Android 14+) для проверки чистой математики SimClock и физики.\n"
-        "- Профиль сенсора: Virtual Kernel (1 нс на Android 14+) с имитацией задержки [p50..p95] из вашего 5-секундного теста для подбора Окна ввода."
-    },
-    {
-        "Builds a full diagnostic report with device info, active settings, two-layer status of all 9 subsystems, live FramePacer metrics, and latest Sensor Probe / Wave Test results.\n\n"
-        "Export options: Copy Report places text into clipboard; Save .txt opens the Android file picker to choose where to save; Share opens the Android Share Sheet to send directly to any chat or notes app.\n\n"
-        "Technical: Save .txt uses Geode file::pick (Android SAF) + asp::fs; Share uses Intent.ACTION_SEND (text/plain, API 23-36, no permissions). Completed test summaries are always written to the Geode log even when Debug Telemetry Logging is OFF.",
-
-        "Формирует полный диагностический отчет: модель устройства, настройки, двухслойный статус всех 9 подсистем, метрики FramePacer и последние результаты тестов сенсора и волны.\n\n"
-        "Экспорт: Копировать отчет - в буфер обмена; Сохранить .txt - выбор папки через системное окно Android; Поделиться - стандартное меню Android для отправки в любой мессенджер или заметки.\n\n"
-        "Технически: Сохранить .txt использует Geode file::pick (Android SAF); Поделиться - Intent.ACTION_SEND (text/plain, API 23-36, без разрешений). Итоги завершенных тестов пишутся в лог Geode автоматически, даже если Подробные логи телеметрии выключены."
-    },
-    {"Custom TPS Value (0 = Auto)", "Значение TPS (0 = Авто)"},
-    {"0 / 30 - 10000", "0 / 30 - 10000"},
-    {
-        "Not a built-in TPS bypass. Set 0 for automatic TPS detection, or enter an exact TPS value (30 - 10000, 0.01 precision) to lock immediately from frame 0 without warmup.\n\n"
-        "If the manual value does not match the actual game TPS, BMI will notify you on pause or level exit.",
-        "Это не встроенный TPS-байпас. Укажите 0 для автоопределения TPS или введите точное значение (30 - 10000, точность 0.01) для мгновенной фиксации с первого кадра.\n\n"
-        "Если заданное вами вручную значение не совпадет с реальным TPS игры, BMI предупредит вас на паузе или при выходе из уровня."
-    },
-    {"BMI: Manual TPS (%.2f) != actual (%.2f). Check Auto mode", "BMI: ручной TPS (%.2f) != реальному (%.2f). Проверьте режим Авто"},
-    {"BMI: Physics clock resynced %d times (check TPS / speedhack)", "BMI: рассинхрон часов физики (%d раз) - проверьте TPS / спидхак"},
-    {"UI Pipeline (Rec)", "UI-поток (Рек.)"},
+    { "Better Mobile Input", "Better Mobile Input" },
+    { "Input", "Ввод" },
+    { "Frames", "Кадры" },
+    { "CBF", "CBF" },
+    { "Tests", "Тесты" },
+    { "Touch Input (No Physics Changes)", "Сенсорный ввод (без изменения физики)" },
+    { "Display & Frame Pacing", "Экран и плавность кадров" },
+    { "Physics (Click Between Frames)", "Физика (Click Between Frames)" },
+    { "Touch Sensor Test (5s)", "Тест сенсора экрана (5 с)" },
+    { "Wave Precision Test", "Тест точности на волне" },
+    { "Diagnostics & Export", "Диагностика и отчет" },
+    { "Fast Direct Touch", "Быстрый прямой ввод" },
+    { "Ignore Finger Slide (Classic)", "Фильтр сдвига пальца (классика)" },
+    { "Disable System VSync", "Отключить системный VSync" },
+    { "Low-Latency FPS Limiter", "Ограничитель FPS без задержки" },
+    { "Target FPS (0 = Auto Hz)", "Целевой FPS (0 = авто Гц)" },
+    { "VSync Display Sync", "Синхронизация с экраном (VSync)" },
+    { "VSync Safety Margin (ms)", "Запас синхронизации (мс)" },
+    { "Notify on Sync Drift", "Уведомлять о сбое синхронизации" },
+    { "CPU Performance Boost", "Ускорение производительности CPU" },
+    { "Enable Click Between Frames", "Включить Click Between Frames" },
+    { "Click on Steps (240 TPS)", "Click on Steps (240 TPS)" },
+    { "Safe Mode", "Безопасный режим (Safe Mode)" },
+    { "Android Precision Fix", "Фикс точности на Android" },
+    { "Input Window (ms)", "Окно ввода (мс)" },
+    { "Custom TPS Support", "Поддержка кастомного TPS" },
+    { "Spawn Trigger Fix", "Фикс Spawn-триггеров" },
+    { "Detailed Diagnostic Logs", "Подробные логи для отладки" },
+    { "0 or 30 - 2400", "0 или 30 - 2400" },
+    { "0.10 - 12.00 ms", "0.10 - 12.00 мс" },
+    { "0.0 - 20.0 ms", "0.0 - 20.0 мс" },
+    { "0 = automatically match your screen refresh rate", "0 = автоматически под частоту вашего экрана" },
+    { "Automatically turns off in Platformer, Pause, Menus, and Editor.", "Автоматически отключается в платформере, паузе, меню и редакторе." },
+    { "When CBF is OFF, physics stay 100% vanilla with no CBF watermark.", "При выключенном CBF физика остается 100% ванильной и без метки CBF." },
+    { "Changing TPS is banned on leaderboards. Keep OFF for standard 240 TPS.", "Изменение TPS запрещено в рейтингах. Оставьте выключенным для обычных 240 TPS." },
+    { "Start Sensor Test (5s)", "Начать тест (5 с)" },
+    { "Retry", "Повторить" },
+    { "Cancel", "Отмена" },
+    { "Apply Window", "Применить окно" },
+    { "Start Wave Test", "Запустить тест" },
+    { "Cancel Test", "Отменить тест" },
+    { "Copy Report", "Копировать отчет" },
+    { "Save .txt", "Сохранить .txt" },
+    { "Share", "Поделиться" },
+    { "System Status", "Статус систем" },
+    { "OK", "ОК" },
+    { "37.3 / 37.3", "37.3 / 37.3" },
+    { "12.5 / 12.5", "12.5 / 12.5" },
+    { "7.3 / 7.3", "7.3 / 7.3" },
+    { "Custom", "Свой" },
+    { "Ideal (0 ms)", "Идеал (0 мс)" },
+    { "Sensor Profile", "Профиль сенс." },
+    { "Hold (ms)", "Удерж. (мс)" },
+    { "Pause (ms)", "Пауза (мс)" },
+    { "Cycles", "Циклы" },
+    { "1-500 (1 ns)", "1-500 (1 нс)" },
+    { "1-500 (1 ms)", "1-500 (1 мс)" },
+    { "5 - 2000", "5 - 2000" },
+    { "BMI: Frame sync drift detected (%d frames)", "BMI: зафиксирован сбой синхронизации (%d кадров)" },
+    { "Share dialog opened", "Открыто окно отправки" },
+    { "Failed to open Share dialog", "Не удалось открыть окно отправки" },
+    { "Wave Test Levels (tap to copy ID):", "Тестовые уровни волны (нажмите, чтобы скопировать):" },
+    { "Level ID: 154686609", "ID уровня: 154686609" },
+    { "List ID: 2822551", "ID листа: 2822551" },
+    { "Level ID copied to clipboard", "ID уровня скопирован в буфер" },
+    { "List ID 2822551 copied to clipboard", "ID листа 2822551 скопирован в буфер" },
+    { "Touch inside the dark area below and slide your finger smoothly for 5 seconds.", "Коснитесь темной области ниже и плавно водите пальцем 5 секунд." },
+    { "Touch & slide here to start (5s)", "Коснитесь и водите здесь (5 с)" },
+    { "Finger lifted - touch and keep sliding...", "Палец отпущен - коснитесь и продолжайте водить..." },
+    { "Time left: %.1fs | Samples: %d (%s)", "Осталось: %.1f с | Замеров: %d (%s)" },
+    { "Slide your finger on the test pad for 5 seconds to check screen polling rate, touch delay, and recommended Input Window.", "Водите пальцем по экрану 5 секунд, чтобы узнать частоту сенсора, задержку касания и подходящее Окно ввода." },
+    { "Slide your finger... %.1fs left | samples: %d", "Водите пальцем... осталось %.1f с | замеров: %d" },
+    { "Injects exact timed clicks into a flat wave level to test input accuracy and frame stability.", "Подает точные клики в ровный уровень волны для проверки точности ввода и стабильности кадров." },
+    { "READY: Close this window and resume an open wave level.", "ГОТОВ: закройте это окно и снимите паузу в открытом коридоре волны." },
+    { "Starting test in 0.5s - do not touch the screen...", "Подготовка к тесту (0.5 с) - не касайтесь экрана..." },
+    { "Running test: %d / %d clicks...", "Идет тест: %d / %d нажатий..." },
+    { "Help: ", "Справка: " },
+    { "System & Hardware Status", "Статус подсистем и устройства" },
+    { "Device support:", "Поддержка:" },
+    { "Current state:", "Состояние:" },
+    { "Display & Frame Pacing", "Экран и темп кадров" },
+    { "Touch & Input Status", "Состояние ввода" },
+    { "No results yet. Start the test above.", "Результатов пока нет. Запустите тест выше." },
+    { "Diagnostic report copied to clipboard", "Отчет скопирован в буфер обмена" },
+    { "Report saved: ", "Отчет сохранен: " },
+    { "Failed to save diagnostic report", "Не удалось сохранить отчет" },
+    { "Input Window set to ", "Окно ввода установлено: " },
+    { "Touch Bridge is not ready on this device", "Мост касаний еще не готов на этом устройстве" },
+    { "Wave test ready! Close menu and resume an open wave level.", "Тест волны готов! Закройте меню и продолжите игру на волне." },
+    { "Sends your taps straight to the game as soon as the screen detects them instead of waiting for the next display frame.\n\nWhat it gives you: Lower touch latency and cleaner timing without changing game physics.\n\nTechnical: Calls View.requestUnbufferedDispatch(SOURCE_ANY) on DecorView and GLSurfaceView (Android 11+, API 30+).", "Передает ваши касания в игру сразу после срабатывания сенсора, не дожидаясь следующего кадра экрана.\n\nЧто это дает: Заметно снижает задержку отклика и разброс нажатий, никак не меняя физику игры.\n\nТехнически: Вызывает View.requestUnbufferedDispatch(SOURCE_ANY) для DecorView и GLSurfaceView (Android 11+, API 30+)." },
+    { "Ignores tiny finger slide updates while you hold or tap in Classic levels, preventing input-queue spam on fast 240-2000 Hz touchscreens.\n\nImportant: Automatically turns off in Platformer, Pause, Menus, Editor, and Popups so swiping and buttons work normally.\n\nTechnical: Drops MotionEvent.ACTION_MOVE inside BmiTouchBridge (OnTouchListener on GLSurfaceView, Android 8+, API 26+).", "Отсекает лишние микросдвиги пальца во время игры в классических уровнях, снижая нагрузку на очередь ввода у быстрых экранов (240-2000 Гц).\n\nВажно: Автоматически отключается в платформере, паузе, меню, редакторе и окнах, поэтому свайпы и интерфейс работают как обычно.\n\nТехнически: Отбрасывает MotionEvent.ACTION_MOVE в Java-мосте BmiTouchBridge на GLSurfaceView (Android 8+, API 26+)." },
+    { "Turns off Android's extra VSync frame queue so rendered frames reach the screen faster without waiting behind buffered frames.\n\nRecommendation: Keep ON together with the Low-Latency FPS Limiter for the lowest display delay.\n\nTechnical: Calls eglSwapInterval(display, 0) on the active EGLSurface (Android 6+, API 23+).", "Отключает лишнюю системную очередь кадров VSync, чтобы готовые кадры быстрее попадали на экран.\n\nСовет: Держите включенным вместе с Ограничителем FPS без задержки для минимального отклика экрана.\n\nТехнически: Вызывает eglSwapInterval(display, 0) для активной EGLSurface (Android 6+, API 23+)." },
+    { "Waits for the next frame right after showing the previous one instead of sleeping before drawing. Your taps are processed immediately at the start of the frame.\n\nRecommendation: Keep ON with Target FPS = 0 (Auto Hz) so frame timing stays smooth and responsive.\n\nTechnical: Hooks libEGL.so eglSwapBuffers on arm64-v8a with CLOCK_MONOTONIC pacing and pre-drawScene fallback.", "Выполняет паузу ограничителя сразу после отправки кадра на экран, а не перед началом его отрисовки. Благодаря этому ваши нажатия не задерживаются в ожидании.\n\nСовет: Держите включенным вместе с Целевым FPS = 0 (авто Гц) для ровного темпа и быстрого отклика.\n\nТехнически: Перехватывает eglSwapBuffers в libEGL.so (arm64-v8a) с ожиданием по CLOCK_MONOTONIC и резервным режимом перед drawScene." },
+    { "Sets the FPS cap used by the Low-Latency FPS Limiter.\n\nHow to set: Leave at 0 (Auto Hz) to match your screen's real refresh rate (60, 90, 120, 144, 165, 185 Hz) and keep VSync Display Sync active. Or enter a fixed cap from 30 to 2400.\n\nImportant: If your fixed FPS differs from screen Hz by more than 5%, VSync Display Sync automatically pauses.\n\nTechnical: Polls display refresh period via EGL_COMPOSITE_INTERVAL_ANDROID every 250 ms with Display.getRefreshRate() fallback.", "Задает предел частоты кадров для ограничителя FPS.\n\nКак настроить: Оставьте 0 (авто Гц), чтобы мод автоматически подстраивался под частоту вашего экрана (60, 90, 120, 144, 165, 185 Гц) и держал активной синхронизацию VSync. Либо укажите свое значение от 30 до 2400.\n\nВажно: Если фиксированный FPS отличается от частоты экрана более чем на 5%, синхронизация с экраном (VSync) ставится на паузу.\n\nТехнически: Период экрана опрашивается раз в 250 мс через EGL_COMPOSITE_INTERVAL_ANDROID (резерв: Display.getRefreshRate())." },
+    { "Times each frame right before your display refreshes, giving the lowest and steadiest visual delay without tearing or stutter.\n\nBehavior: Automatically pauses if Disable System VSync is OFF or Target FPS does not match your screen Hz, and resumes once they match.\n\nTechnical: Uses EGL_ANDROID_get_frame_timestamps (composition latch and display present times, Android 8+, API 26+).", "Подстраивает момент отрисовки каждого кадра точно под обновление экрана, давая минимальную и максимально стабильную задержку картинки.\n\nПоведение: Автоматически ставится на паузу, если выключено отключение системного VSync или Целевой FPS не совпадает с частотой экрана.\n\nТехнически: Использует EGL_ANDROID_get_frame_timestamps (метки захвата композитора и вывода на дисплей, Android 8+, API 26+)." },
+    { "Extra time cushion before each screen refresh so heavy frames finish on time without stuttering (default 2.00 ms).\n\nHow to tune: Lower values reduce display delay slightly, while higher values prevent micro-stutters on heavy levels or 60 Hz screens. Run the Live Test on your levels and pick the lowest value that looks completely smooth.\n\nTechnical: Wakeup target is computed as nextLatch - (emaWorkMs + safetyMarginMs) using live CPU+GPU frame completion timestamps.", "Запас времени перед обновлением экрана, чтобы сложные кадры успевали отрисоваться без микрофризов (по умолчанию 2.00 мс).\n\nКак подобрать: Меньше значение - чуть ниже задержка картинки, но на тяжелых уровнях могут появиться подтормаживания. Пройдите Live-тест на своих уровнях и подберите минимальный запас, при котором движение выглядит идеально плавно.\n\nТехнически: Время пробуждения считается как nextLatch - (emaWorkMs + safetyMarginMs) по реальным меткам завершения кадра CPU+GPU." },
+    { "Shows a short notice on pause or level exit if display sync drifted during your run. Never interrupts gameplay.\n\nWhat to do: If you see this notice often, raise VSync Safety Margin by +0.25 to +0.50 ms.\n\nTechnical: Triggers after 8+ consecutive PlayLayer frames where latch wait exceeds 85% of the frame period.", "Показывает короткое предупреждение на паузе или при выходе, если во время попытки сбилась синхронизация кадров. Никогда не мешает в самой игре.\n\nЧто делать: Если уведомление появляется часто, увеличьте Запас синхронизации на +0.25..0.50 мс.\n\nТехнически: Срабатывает при серии от 8 активных кадров подряд с ожиданием до защелкивания выше 85% периода кадра." },
+    { "Tells Android how long each frame takes to draw so the CPU keeps steady clocks on heavy levels instead of throttling down.\n\nNote: Enabled by default and automatically turns off if your device driver does not support it.\n\nTechnical: Uses Android ADPF (APerformanceHintManager in libandroid.so) bound to GLThread (Android 13+, API 33+).", "Сообщает системе Android реальное время отрисовки кадров, чтобы процессор не сбрасывал частоты на тяжелых уровнях.\n\nПримечание: Включено по умолчанию и автоматически отключается, если драйвер вашего устройства не поддерживает эту функцию.\n\nТехнически: Использует Android ADPF (APerformanceHintManager в libandroid.so) для потока GLThread (Android 13+, API 33+)." },
+    { "Enables the built-in Click Between Frames engine (originally by syzzi) with our Android timing fixes. Registers your clicks at exact sub-tick moments instead of snapping them to 240 TPS steps.\n\nVanilla mode: You can turn this OFF at any time - BMI keeps its touch and frame optimizations with 100% vanilla physics and no CBF watermark.\n\nTechnical: Based on syzzi/Click-Between-Frames v1.5.2 integrated with AndroidSimClock, CustomTpsTracker, and MidStepSpawnSync.", "Включает встроенный движок Click Between Frames (оригинальный мод от syzzi) с нашими исправлениями под Android. Регистрирует нажатия в точный момент между кадрами вместо ожидания следующего тика 240 TPS.\n\nВанильный режим: Вы можете отключить эту опцию в любой момент - останутся только оптимизации ввода и кадров BMI, 100% ванильная физика и исчезнет метка CBF.\n\nТехнически: Основан на syzzi/Click-Between-Frames v1.5.2 и подключен через cbf_adapter с AndroidSimClock, CustomTpsTracker и MidStepSpawnSync." },
+    { "Snaps clicks to standard 240 TPS physics steps while keeping BMI's fast touch and display pipeline active.\n\nEffect: Physics match vanilla Geometry Dash 2.2 (with no CBF watermark), while keeping smoother frames and lower display delay.\n\nTechnical: Processes queued inputs on GJBaseGameLayer::processCommands step boundaries without mid-step sub-tick splitting.", "Привязывает нажатия к стандартным шагам 240 TPS, сохраняя быстрый ввод и плавный конвейер кадров BMI.\n\nЭффект: Физика совпадает с ванильной Geometry Dash 2.2 (метка CBF скрыта), но остаются плюсы от оптимизаций экрана и ввода.\n\nТехнически: Обрабатывает очередь нажатий на границах GJBaseGameLayer::processCommands без разбиения шага PlayerObject::update." },
+    { "Prevents level progress and stats from saving on rated levels while CBF is turned on.\n\nUse case: Handy if you want to practice or test with CBF without saving completions.\n\nTechnical: Temporarily enables PlayLayer::m_isTestMode during levelComplete() and skips savePercentage / showNewBest.", "Блокирует сохранение прогресса и статистики на оцененных уровнях, пока включен CBF.\n\nЗачем нужно: Удобно для тренировок и тестов с CBF без сохранения прохождений.\n\nТехнически: Временно выставляет PlayLayer::m_isTestMode в levelComplete() и пропускает savePercentage / showNewBest." },
+    { "Fixes click drift and timing jitter specific to Android by using an exact monotonic physics clock instead of rough frame deltas.\n\nRecommendation: Keep ON on all Android devices whenever CBF is enabled.\n\nTechnical: Anchors AndroidSimClock to CLOCK_MONOTONIC and m_extraDelta with nanosecond touch timestamps on Android 14+ (1 ms on Android 6-13).", "Устраняет дрифт и дрожание кликов на Android, заменяя грубый расчет по кадрам на точные монотонные часы физики.\n\nСовет: Держите включенным на всех Android-устройствах при использовании CBF.\n\nТехнически: Привязывает AndroidSimClock к CLOCK_MONOTONIC и m_extraDelta; на Android 14+ использует наносекундные метки касаний (на Android 6-13 шаг 1 мс)." },
+    { "Small time buffer so touches arriving slightly late from Android are not clipped to the edge of a physics tick (0.0 - 20.0 ms).\n\nHow to set: On modern Android 14+ phones, 0.0 ms usually works with zero clipping. On Android 13 and older, BMI starts at 1.0 ms. If the Wave Test reports clipped clicks or you play on high TPS (1000+), run the Sensor Test and enter its suggested value.\n\nTechnical: Shifts AndroidSimClock evaluation window back by inputWindowMs to absorb OS touch delivery delay.", "Небольшой буфер времени, чтобы касания, приходящие из системы с небольшой задержкой, не обрезались по границе тика (0.0 - 20.0 мс).\n\nКак настроить: На современных Android 14+ обычно достаточно 0.0 мс. На Android 13 и ниже мод автоматически ставит 1.0 мс. Если тест волны показывает обрезание кликов или вы играете на высоком TPS (1000+), пройдите тест сенсора и введите его рекомендацию.\n\nТехнически: Смещает окно AndroidSimClock на inputWindowMs назад, компенсируя задержку доставки касания до GLThread." },
+    { "This is NOT a built-in TPS bypass. It never changes TPS on its own - it only lets CBF calculate clicks accurately if another mod changes game TPS.\n\nWarning: Changing game TPS is banned on leaderboards and Demonlist. Keep OFF for normal 240 TPS gameplay.\n\nTechnical: CustomTpsTracker detects actual processCommands steps per frame (30-10000 TPS) or locks to your manual value from frame 0.", "Это НЕ встроенный TPS-байпас. Опция сама не меняет TPS - она лишь позволяет CBF точно считать клики, если TPS изменен другим модом.\n\nВнимание: Изменение TPS запрещено в рейтингах и списках (Demonlist). Для обычной игры на 240 TPS оставьте опцию выключенной.\n\nТехнически: CustomTpsTracker измеряет фактическое число тиков processCommands (30-10000 TPS) либо сразу фиксирует введенное вами значение." },
+    { "Fixes rare CBF physics and trigger desyncs in complex levels when a mid-step click triggers a delayed Spawn trigger.\n\nRecommendation: Keep ON - it keeps Move/Rotate and Spawn triggers firing in the exact vanilla order.\n\nTechnical: Hooks GJEffectManager::updateSpawnTriggers(float) and defers newly queued mid-step m_spawnTriggerActions to the next tick.", "Исправляет редкие баги физики и триггеров в сложных уровнях, когда клик CBF между тиками ломает порядок срабатывания отложенных Spawn-триггеров.\n\nСовет: Держите включенным - Move/Rotate и Spawn-триггеры будут срабатывать в точном ванильном порядке.\n\nТехнически: Перехватывает GJEffectManager::updateSpawnTriggers(float) и переносит новые субтиковые m_spawnTriggerActions на следующий тик." },
+    { "Writes continuous frame-pacing telemetry into the Geode log file during normal gameplay.\n\nNote: Results of completed tests are always saved to the Geode log automatically, even when this option is OFF.\n\nTechnical: Logs frame sync transitions, slow frames, and filter toggles via geode::log::info/warn.", "Постоянно записывает подробную телеметрию кадров и ввода в лог Geode во время обычной игры.\n\nПримечание: Результаты завершенных тестов всегда пишутся в лог автоматически, даже если эта опция выключена.\n\nТехнически: Выводит диагностику синхронизации, медленных кадров и переключений фильтра через geode::log::info/warn." },
+    { "Improves how quickly and cleanly Android delivers your touches to Geometry Dash without touching game physics.\n\nTip: Keep both options ON for the cleanest touch delivery. The bottom card shows your current input status and last Sensor Test result.\n\nTechnical: Combines View.requestUnbufferedDispatch (API 30+) with the in-memory Java BmiTouchBridge (API 26+).", "Улучшает скорость и чистоту доставки ваших касаний из Android в Geometry Dash без какого-либо изменения физики.\n\nСовет: Держите обе опции включенными для максимально чистого отклика. Нижняя карточка показывает текущее состояние ввода.\n\nТехнически: Объединяет View.requestUnbufferedDispatch (API 30+) и Java-мост BmiTouchBridge в памяти (API 26+)." },
+    { "Controls frame smoothness and visual display delay.\n\nBest setup: Keep Low-Latency FPS Limiter ON, Target FPS = 0 (Auto Hz), VSync Display Sync ON, and Disable System VSync ON. Use the Live Test to pick the smoothest VSync Safety Margin for your levels.\n\nTechnical: Uses eglSwapInterval(0), arm64 libEGL.so post-swap hook, EGL_ANDROID_get_frame_timestamps, and Android ADPF.", "Отвечает за плавность картинки и минимальную задержку вывода кадров на экран.\n\nОптимальная настройка: Ограничитель FPS без задержки = ВКЛ, Целевой FPS = 0 (авто Гц), Синхронизация VSync = ВКЛ и Отключить системный VSync = ВКЛ. Запас синхронизации удобно подобрать через Live-тест.\n\nТехнически: Использует eglSwapInterval(0), post-swap хук libEGL.so (arm64), EGL_ANDROID_get_frame_timestamps и Android ADPF." },
+    { "Settings for the built-in Click Between Frames engine (by syzzi) with our Android precision fixes.\n\nTip: Keep Android Precision Fix and Spawn Trigger Fix ON. You can turn CBF OFF anytime for 100% vanilla physics and no watermark.\n\nTechnical: Built on syzzi/Click-Between-Frames v1.5.2 + AndroidSimClock, CustomTpsTracker, and MidStepSpawnSync.", "Настройки встроенного движка Click Between Frames (от syzzi) с нашими исправлениями точности под Android.\n\nСовет: Держите включенными Фикс точности на Android и Фикс Spawn-триггеров. Вы можете отключить CBF в любой момент ради 100% ванильной физики без метки.\n\nТехнически: Основан на syzzi/Click-Between-Frames v1.5.2 + AndroidSimClock, CustomTpsTracker и MidStepSpawnSync." },
+    { "Measures your real touchscreen polling rate (Hz) and touch delivery delay over 5 seconds, then suggests a safe Input Window.\n\nHow to use: Open the test, touch the dark area, and slide your finger smoothly without lifting for 5 seconds. Enter the suggested Input Window in the CBF tab if needed.\n\nTechnical: Records up to 65536 MotionEvent samples inside BmiTouchBridge (getEventTimeNanos on API 34+, 1 ms on API 26-33).", "Измеряет реальную частоту опроса вашего экрана (Гц) и задержку доставки касания за 5 секунд, после чего подсказывает подходящее Окно ввода.\n\nКак пройти: Нажмите запуск, коснитесь темной области и плавно водите пальцем 5 секунд, не отрывая его. При желании перенесите рекомендованное значение во вкладку CBF.\n\nТехнически: Записывает до 65536 сэмплов MotionEvent в BmiTouchBridge (getEventTimeNanos на API 34+, 1 мс на API 26-33)." },
+    { "Automatically sends exact test clicks inside an open wave level (do not touch the screen while the test runs) to check input precision and frame stability.\n\n1P and 2P modes:\n- 1P: Tests a single wave on level 154686609.\n- 2P: Tests two-player Dual Wave on level 154880959 (50% simultaneous clicks + 50% alternating multitouch) and checks Player 1 and Player 2 separately. Keep 'Flip 2-Player Controls' OFF in GD settings for UI-Thread 2P.\n\nDelivery modes:\n- UI Pipeline (Rec): Passes through Android's real touch pipeline. Because Android's synthetic touch API uses whole milliseconds, presets round cleanly to 37/37, 25/25 (exact 240 TPS), and 7/7 ms.\n- Ideal (0 ms): Sends clicks directly to the game engine (nanosecond precision on Android 14+) to test pure physics timing.\n\nImportant: The test evaluates real click accuracy strictly - with CBF OFF or Click on Steps on non-240 presets, a 2-4 ms spread is expected and shown honestly as a warning.\n\nTechnical: Measures wave leg duration (dx / vx) and peak scatter directly from HardStreak::addPoint (1 block = 30 units). 2P UI mode uses Android ACTION_POINTER_DOWN/UP multitouch.", "Автоматически подает эталонные нажатия в открытом коридоре волны (не касайтесь экрана во время теста) и проверяет точность ввода и стабильность кадров.\n\nРежимы 1P и 2P:\n- 1P: Проверяет обычную волну одного игрока (уровень 154686609).\n- 2P: Проверяет режим двух игроков (уровень 154880959, 50% синхронных нажатий + 50% в противофазе) и отдельно замеряет Игрока 1 и Игрока 2. Для UI-потока в 2P держите опцию GD 'Flip 2-Player Controls' выключенной.\n\nРежимы подачи:\n- UI-поток (рек.): Проходит через реальный конвейер касаний Android. Из-за ограничения API на целые миллисекунды пресеты округляются до 37/37, 25/25 (ровно под 240 TPS) и 7/7 мс.\n- Идеал (0 мс): Подает клики напрямую в движок игры (точность 1 нс на Android 14+) для проверки чистой математики физики.\n\nВажно: Тест строгий и оценивает реальную точность кликов без скидок - при выключенном CBF или в режиме Click on Steps на некратных пресетах разброс 2-4 мс является физическим следствием 240 TPS.\n\nТехнически: Измеряет длительность отрезков волны (dx / vx) и разброс пиков по HardStreak::addPoint (1 блок = 30 ед.). В 2P UI-режиме использует мультитач ACTION_POINTER_DOWN/UP." },
+    { "Creates a full technical report with device info, settings, subsystem states, and your latest test results for bug reports or troubleshooting.\n\nExport: Copy Report puts the text in your clipboard; Save .txt saves a file to your chosen folder.\n\nTechnical: Save .txt uses Android SAF via Geode file::pick; test summaries are also written to the Geode log.", "Собирает подробный технический отчет с моделью устройства, настройками, статусом подсистем и результатами всех пройденных тестов.\n\nЭкспорт: Копировать отчет - в буфер обмена; Сохранить .txt - выбор папки через системное окно Android.\n\nТехнически: Сохранение использует Android SAF (Geode file::pick); итоги тестов дополнительно пишутся в лог Geode." },
+    { "Custom TPS Value (0 = Auto)", "Значение TPS (0 = авто)" },
+    { "0 / 30 - 10000", "0 / 30 - 10000" },
+    { "Leave at 0 for automatic TPS detection, or type your exact external-mod TPS (30 - 10000) to lock from the very first frame.\n\nImportant: If your manual value does not match the game's real TPS, BMI will warn you on pause or exit.\n\nTechnical: Compares your manual value against measured processCommands steps per modifiedDelta.", "Оставьте 0 для автоопределения TPS или введите точное значение стороннего мода (30 - 10000) для фиксации с первого кадра.\n\nВажно: Если введенное вами значение не совпадет с реальным TPS игры, BMI предупредит вас на паузе или выходе.\n\nТехнически: Сверяет ручное значение с фактическим числом тиков processCommands на modifiedDelta." },
+    { "BMI: Manual TPS (%.2f) != actual (%.2f). Check Auto mode", "BMI: ручной TPS (%.2f) != реальному (%.2f). Проверьте режим Авто" },
+    { "BMI: Physics clock resynced %d times (check TPS / speedhack)", "BMI: рассинхрон часов физики (%d раз) - проверьте TPS / спидхак" },
+    { "UI Pipeline (Rec)", "UI-поток (рек.)" },
     { "Other", "Прочее" },
     { "Other & Diagnostics", "Прочее и диагностика" },
-    { "Notifications, diagnostic logging, and additional service options.", "Настройка предупреждающих уведомлений, подробных логов и служебных параметров мода." },
+    { "Warning notifications and diagnostic logging options.\n\nNote: Warning toasts never interrupt gameplay and only appear after pausing or exiting a level.", "Настройка предупреждающих уведомлений и подробных диагностических логов.\n\nПримечание: Предупреждения никогда не мешают во время игры и появляются только на паузе или выходе." },
     { "Notifications", "Уведомления" },
-    { "Opens the list of warning notifications shown on pause or level exit. All warnings are enabled by default and can be toggled individually.\n\nNote: warnings never interrupt active gameplay and only appear after pausing or exiting a level.", "Открывает список предупреждающих уведомлений, которые появляются на паузе или при выходе из уровня. По умолчанию все предупреждения включены, но вы можете отключить любое из них.\n\nПримечание: уведомления никогда не мешают во время прохождения и показываются только на паузе или при выходе." },
+    { "Opens the list of warning toasts shown on pause or level exit. All warnings are enabled by default and can be toggled individually.\n\nNote: Notifications never appear during active gameplay.", "Открывает список предупреждающих уведомлений, которые показываются на паузе или при выходе из уровня. Вы можете отключить любое из них.\n\nПримечание: Уведомления никогда не мешают во время самой попытки." },
     { "Configure", "Настроить" },
     { "Notifications", "Уведомления" },
-    { "Choose which warning notifications appear on pause or level exit.", "Выберите предупреждения, которые будут показываться на паузе или при выходе из уровня." },
-    { "Frame Sync Drift (VSync Anchor)", "Смещение синхронизации кадров" },
-    { "Warns if sustained VSync Anchor drift occurred during the attempt.", "Предупреждает о длительном срыве фазы VSync Anchor во время попытки." },
-    { "SimClock Physics Resyncs", "Ресинки часов физики (SimClock)" },
-    { "Warns if AndroidSimClock had to resync repeatedly (>= 5 times) in one attempt.", "Предупреждает, если AndroidSimClock был вынужден часто пересинхронизироваться (>= 5 раз за попытку)." },
-    { "Manual Custom TPS Mismatch", "Несовпадение ручного Custom TPS" },
-    { "Warns if your manual TPS setting differs from the actual game physics TPS.", "Предупреждает, если введенное вами вручную значение TPS отличается от фактического TPS игры." },
-    { "Subsystem / Driver Fallback", "Откат подсистем и драйвера" },
-    { "Warns if a hardware feature (such as VSync Anchor) falls back due to GPU driver limits.", "Предупреждает, если аппаратная функция (например, VSync Anchor) перешла в запасной режим из-за драйвера GPU." }
+    { "Choose which warnings appear on pause or level exit.", "Выберите предупреждения, которые показываются на паузе или выходе." },
+    { "Frame Sync Drift", "Сбой синхронизации кадров" },
+    { "Warns if display sync drifted during your attempt.", "Предупреждает, если во время попытки сбилась синхронизация VSync." },
+    { "Physics Clock Resyncs", "Рассинхрон часов физики" },
+    { "Warns if the physics clock had to resync repeatedly (>= 5 times) in one attempt.", "Предупреждает, если часы физики часто пересинхронизировались (>= 5 раз за попытку)." },
+    { "Manual Custom TPS Mismatch", "Несовпадение ручного TPS" },
+    { "Warns if your manual TPS setting differs from the actual game TPS.", "Предупреждает, если введенный вами TPS отличается от реального TPS игры." },
+    { "Hardware / Driver Fallback", "Откат аппаратных функций" },
+    { "Warns if a display feature fell back to a safe mode due to GPU driver limits.", "Предупреждает, если аппаратная функция экрана перешла в запасной режим из-за драйвера." },
+    { "Wave", "Волна" },
+    { "Live", "Live" },
+    { "Sensor", "Сенсор" },
+    { "Help", "Справка" },
+    { "37 / 37", "37 / 37" },
+    { "25 / 25 (240)", "25 / 25 (240)" },
+    { "7 / 7", "7 / 7" },
+    { "Live Gameplay Test", "Live-тест реальной игры" },
+    { "Records your real gameplay until you pause or exit the level.", "Записывает вашу реальную игру до паузы или выхода из уровня." },
+    { "Official Test Level List (ID: 2822551)", "Список тестовых уровней (ID: 2822551)" },
+    { "All specialized test levels (Wave, 2-Player, Timewarp, smoothness checks) are collected in one list. Copy the ID below and search in Geometry Dash -> Lists.", "Все тестовые уровни (волна, 2-Player, Timewarp, проверка плавности) собраны в одном списке. Скопируйте ID ниже и откройте Geometry Dash -> Lists." },
+    { "1. Wave Test (Automatic Clicks)", "1. Волна (автоматический тест)" },
+    { "Sends exact test clicks on a flat wave level (1P or 2P) to check click accuracy, wave stability, and frame pacing without human error.", "Подает эталонные клики на ровном уровне волны (1P или 2P), чтобы проверить точность ввода, ровность волны и стабильность кадров без влияния человеческого фактора." },
+    { "2. Live Test (Your Real Gameplay)", "2. Live (ваша реальная игра)" },
+    { "Records your actual play on any level until pause: real FPS, drops, touch or keyboard response delay, live wave click accuracy, and a suggested VSync Safety Margin.", "Записывает вашу обычную игру на любом уровне до паузы: реальный FPS и просадки, задержку касания или клавиатуры, точность ваших кликов на волне и совет по запасу VSync." },
+    { "3. Sensor Test (5s Screen Check)", "3. Сенсор (проверка экрана за 5 с)" },
+    { "No level needed. Slide your finger for 5 seconds to check your screen's polling rate (Hz), touch delay, and recommended Input Window.", "Не требует входа в уровень. Водите пальцем 5 секунд, чтобы узнать частоту опроса сенсора (Гц), задержку касания и рекомендуемое Окно ввода." },
+    { "10s", "10 с" },
+    { "20s", "20 с" },
+    { "30s", "30 с" },
+    { "Until Pause", "До паузы" },
+    { "Start Live Test", "Начать Live-тест" },
+    { "Cancel Test", "Отменить тест" },
+    { "Apply Margin", "Применить запас" },
+    { "Live test ready! Play any level - recording stops when you pause or exit.", "Live-тест готов! Играйте любой уровень - запись остановится на паузе или выходе." },
+    { "Live test recorded! Open BMI -> Tests -> Live to view results.", "Live-тест записан! Откройте BMI -> Тесты -> Live." },
+    { "VSync Safety Margin set to ", "Запас синхронизации установлен: " },
+    { "READY: Enter any level or unpause. Recording runs until you pause or exit.", "ГОТОВ: зайдите в любой уровень или снимите паузу. Запись идет до паузы или выхода." },
+    { "Recording: %.1f s of play | clicks: %d", "Запись: %.1f с игры | кликов: %d" },
+    { "Recording: %.1f s of play | clicks: %d", "Запись: %.1f с игры | кликов: %d" },
+    { "Player died - timer paused, resumes automatically on respawn.", "Смерть - таймер на паузе, продолжится после респауна." },
+    { "check that motion looks smooth without micro-stutters.", "проверьте на глаз, что нет микрофризов." },
+    { "Records your real gameplay on any level until you pause or exit. Works with finger taps as well as external keyboards, SayoDevice, or triggers.\n\nWhat it checks:\n- Frames & VSync Margin: Real average FPS, drops, VSync misses, and a suggested VSync Safety Margin matched to your level's actual load.\n- Real Input Delay: Detects if your input sends nanosecond, 1 ms, or missing timestamps, and measures real touch-to-screen response.\n- Live Wave Accuracy: Whenever you fly a steady wave section (any speed, big or mini, including gravity portals), compares your real clicks to the wave trail.\n\nImportant: If you die, the timer simply pauses and resumes after respawn so you can test hard levels naturally. Full technical metrics are always included in Copy Report / Save .txt.\n\nTechnical: Samples live VSync Anchor frame work (Work p50/p99), BmiTouchBridge DOWN/UP Kernel -> UI delay, SimClock clamps/resyncs, and HardStreak::addPoint leg durations.", "Записывает вашу реальную игру на любом уровне до паузы или выхода. Работает с касаниями экрана, а также с внешними клавиатурами, SayoDevice и триггерами.\n\nЧто проверяется:\n- Кадры и запас VSync: Реальный средний FPS, просадки, пропуски VSync и рекомендуемый Запас синхронизации под реальную нагрузку этого уровня.\n- Живой ввод: Определяет точность меток (наносекунды, 1 мс или отсутствуют у внешней клавиатуры) и измеряет реальную задержку от касания до экрана.\n- Точность на волне: Если вы летите ровный участок волны (любая скорость, большая или мини-волна, с порталами гравитации), сравнивает ваши клики с реальным следом волны.\n\nВажно: При смерти таймер ставится на паузу и автоматически продолжается после респауна - можно спокойно тестировать сложные уровни. Полные инженерные цифры всегда есть в Копировать отчет / Сохранить .txt.\n\nТехнически: Собирает время работы кадров из VSync Anchor (Work p50/p99), задержку DOWN/UP из BmiTouchBridge, обрезки/ресинки SimClock и отрезки HardStreak::addPoint." },
+    { "1P", "1P" },
+    { "2P", "2P" },
+    { "Play any level naturally - recording runs until you pause or exit.", "Играйте любой уровень как обычно - запись идет до паузы или выхода." }
 }};
 
 } // namespace
@@ -402,9 +219,16 @@ const char* langCode(Lang lang) {
 
 std::string headerFont() {
     if (getLang() == Lang::RU) {
-        return Mod::get()->expandSpriteName("bmi-ru-header.fnt");
+        return Mod::get()->expandSpriteName("bmi-ru-gold.fnt");
     }
     return "goldFont.fnt";
+}
+
+std::string buttonFont() {
+    if (getLang() == Lang::RU) {
+        return Mod::get()->expandSpriteName("bmi-ru-big.fnt");
+    }
+    return "bigFont.fnt";
 }
 
 std::string bodyFont() {
@@ -415,32 +239,38 @@ std::string bodyFont() {
 }
 
 float headerFontMul() {
-    return (getLang() == Lang::RU) ? 1.15f : 1.0f;
+    return (getLang() == Lang::RU) ? 1.06f : 1.0f;
+}
+
+float buttonFontMul() {
+    return (getLang() == Lang::RU) ? 1.05f : 1.0f;
 }
 
 float bodyFontMul() {
-    return (getLang() == Lang::RU) ? 0.95f : 1.0f;
+    // Boost EN chatFont.fnt so it matches RU bmi-ru-body.fnt visual readability
+    return (getLang() == Lang::RU) ? 1.06f : 1.32f;
 }
 
 const char* tr(StrKey key) {
     ensureLangLoaded();
     const auto idx = static_cast<size_t>(key);
     if (idx >= kStrings.size()) return "";
-    return (g_lang == Lang::RU) ? kStrings[idx].ru : kStrings[idx].en;
+    const char* s = (g_lang == Lang::RU) ? kStrings[idx].ru : kStrings[idx].en;
+    return s ? s : (kStrings[idx].en ? kStrings[idx].en : "");
 }
 
 const char* trSubsystem(bmi::core::SubsystemId id) {
     if (getLang() == Lang::EN) return bmi::core::subsystemName(id);
     switch (id) {
-        case bmi::core::SubsystemId::EglAsyncSwap:    return "EGL Async Swap (без VSync)";
-        case bmi::core::SubsystemId::PostSwapHook:    return "Post-Swap хук темпа кадров";
+        case bmi::core::SubsystemId::EglAsyncSwap:    return "Отключение системного VSync";
+        case bmi::core::SubsystemId::PostSwapHook:    return "Ограничитель FPS без задержки";
         case bmi::core::SubsystemId::DisplayMonitor:  return "Монитор частоты экрана";
-        case bmi::core::SubsystemId::VsyncAnchor:     return "Аппаратная привязка к VSync";
-        case bmi::core::SubsystemId::UnbufferedTouch: return "Небуферизованный ввод";
-        case bmi::core::SubsystemId::TouchTimestamps: return "Метки касаний ядра";
-        case bmi::core::SubsystemId::TouchBridge:     return "Java-мост касаний";
-        case bmi::core::SubsystemId::AdpfHint:        return "Android ADPF Hint";
-        case bmi::core::SubsystemId::SpawnSyncHook:   return "Хук Mid-Step Spawn Sync";
+        case bmi::core::SubsystemId::VsyncAnchor:     return "Синхронизация с экраном (VSync)";
+        case bmi::core::SubsystemId::UnbufferedTouch: return "Быстрый прямой ввод";
+        case bmi::core::SubsystemId::TouchTimestamps: return "Точные метки касаний";
+        case bmi::core::SubsystemId::TouchBridge:     return "Мост касаний и фильтр сдвига";
+        case bmi::core::SubsystemId::AdpfHint:        return "Ускорение производительности CPU";
+        case bmi::core::SubsystemId::SpawnSyncHook:   return "Фикс Spawn-триггеров";
         default:                                      return "Неизвестно";
     }
 }

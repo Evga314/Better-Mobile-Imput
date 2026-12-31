@@ -1,4 +1,6 @@
 #include "config.hpp"
+#include "status.hpp"
+#include <cmath>
 #include <Geode/Geode.hpp>
 #include <iomanip>
 #include <sstream>
@@ -55,6 +57,15 @@ void Config::loadAndListen() {
     clickOnSteps.store(mod->getSettingValue<bool>("click-on-steps"), std::memory_order_relaxed);
     safeMode.store(mod->getSettingValue<bool>("safe-mode"), std::memory_order_relaxed);
     precisionFix.store(mod->getSettingValue<bool>("precision-fix"), std::memory_order_relaxed);
+    // One-time API < 34 safety init: 1 ms quantized timestamps benefit from 1.0 ms Input Window
+    if (!mod->getSavedValue<bool>("input-window-api-init", false)) {
+        mod->setSavedValue<bool>("input-window-api-init", true);
+        int api = StatusRegistry::get().apiLevel();
+        double curWin = mod->getSettingValue<double>("input-window-ms");
+        if (api > 0 && api < 34 && std::abs(curWin) < 1e-6) {
+            mod->setSettingValue<double>("input-window-ms", 1.0);
+        }
+    }
     inputWindowMs.store(limits::clampInputWindowMs(mod->getSettingValue<double>("input-window-ms")), std::memory_order_relaxed);
     customTpsSupport.store(mod->getSettingValue<bool>("custom-tps-support"), std::memory_order_relaxed);
     customTpsValue.store(limits::clampCustomTps(mod->getSettingValue<double>("custom-tps-value")), std::memory_order_relaxed);

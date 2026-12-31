@@ -75,8 +75,8 @@
         "pll-margin-ms": {
             "type": "float",
             "name": "VSync Safety Margin (ms)",
-            "description": "Target cushion before hardware latch (0.10 - 12.00 ms, default 1.25 ms). Lower reduces latency; higher adds headroom on heavy levels or 60 Hz displays.",
-            "default": 1.25,
+            "description": "Target cushion before hardware latch (0.10 - 12.00 ms, default 2.00 ms). Lower reduces latency; higher adds headroom on heavy levels or 60 Hz displays.",
+            "default": 2.0,
             "min": 0.1,
             "max": 12.0,
             "control": {
@@ -88,8 +88,8 @@
         "adpf-hint": {
             "type": "bool",
             "name": "Android ADPF Performance Hint",
-            "description": "Optional (Android 13+): reports GLThread frame work to PowerHAL via APerformanceHintManager.",
-            "default": false
+            "description": "Android 13+: reports GLThread frame work duration to PowerHAL via APerformanceHintManager (auto-disables if unsupported by driver).",
+            "default": true
         },
         "cbf-category": {
             "type": "title",
@@ -125,7 +125,7 @@
         "input-window-ms": {
             "type": "float",
             "name": "Android Input Window (ms)",
-            "description": "Delivery buffer before physics step window to prevent boundary clipping (0.0 - 20.0 ms, default 0.0 ms; requires Precision Fix).",
+            "description": "Delivery buffer before physics step window to prevent boundary clipping (0.0 - 20.0 ms; default 0.0 ms on Android 14+, 1.0 ms on Android < 14; requires Precision Fix).",
             "default": 0.0,
             "min": 0.0,
             "max": 20.0,
@@ -157,9 +157,9 @@
         },
         "midstep-spawn-sync": {
             "type": "bool",
-            "name": "Sync Mid-Step Spawns (Experimental)",
+            "name": "Sync Mid-Step Spawns",
             "description": "Defers delayed Spawn triggers queued inside a CBF mid-step click to the next tick so Move/Rotate and Spawn stay in vanilla order.",
-            "default": false,
+            "default": true,
             "enable-if": "cbf-enabled"
         },
         "diag-category": {
@@ -199,18 +199,15 @@
     },
     "resources": {
         "fonts": {
-            "bmi-ru-header": {
-                "path": "resources/fonts/Rubik-Black.ttf",
-                "size": 96,
-                "outline": 6,
-                "charset": "32-126,1025,1105,1040-1103"
-            },
             "bmi-ru-body": {
                 "path": "resources/fonts/Nunito-Bold.ttf",
                 "size": 64,
                 "charset": "32-126,1025,1105,1040-1103"
             }
-        }
+        },
+        "files": [
+            "resources/fonts/baked/*"
+        ]
     },
     "links": {
         "source": "https://github.com/Evga314/Better-Mobile-Input",

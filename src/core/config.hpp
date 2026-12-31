@@ -44,7 +44,7 @@ public:
     std::atomic<bool>    notifySimResync{true};
     std::atomic<bool>    notifyTpsMismatch{true};
     std::atomic<bool>    notifyFallback{true};
-    std::atomic<bool>    adpfHint{false};
+    std::atomic<bool>    adpfHint{true};
 
     // Physics (Embedded CBF)
     std::atomic<bool>    cbfEnabled{true};
@@ -54,7 +54,7 @@ public:
     std::atomic<double>  inputWindowMs{limits::kInputWindowDefaultMs};
     std::atomic<bool>    customTpsSupport{false};
     std::atomic<double>  customTpsValue{limits::kCustomTpsDefault};
-    std::atomic<bool>    midStepSpawnSync{false};
+    std::atomic<bool>    midStepSpawnSync{true};
 
     // Diagnostics
     std::atomic<bool>    debugLog{false};

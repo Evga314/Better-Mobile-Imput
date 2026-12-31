@@ -54,7 +54,13 @@ struct BridgeJniState {
     jmethodID copyRecvNsMid      = nullptr;
     jmethodID copyActMid         = nullptr;
     jmethodID injectTouchMid     = nullptr;
+    jmethodID injectMultiTouchMid = nullptr;
     jmethodID shareTextMid       = nullptr;
+    jmethodID startLiveTapMid    = nullptr;
+    jmethodID stopLiveTapMid     = nullptr;
+    jmethodID copyLiveEvNsMid    = nullptr;
+    jmethodID copyLiveRecvNsMid  = nullptr;
+    jmethodID copyLiveActMid     = nullptr;
 
     std::atomic<bool> ready{false};
     std::atomic<bool> usesNanos{false};
@@ -189,14 +195,21 @@ struct BridgeJniState {
         copyRecvNsMid     = env->GetStaticMethodID(bridgeCls, "copyRecvNs", "()[J");
         copyActMid        = env->GetStaticMethodID(bridgeCls, "copyActions", "()[I");
         injectTouchMid    = env->GetStaticMethodID(bridgeCls, "injectTouch", "(Landroid/view/View;IFFJJ)Z");
+        injectMultiTouchMid = env->GetStaticMethodID(bridgeCls, "injectMultiTouch", "(Landroid/view/View;II[I[F[FJJ)Z");
         shareTextMid      = env->GetStaticMethodID(bridgeCls, "shareText", "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;)Z");
+        startLiveTapMid   = env->GetStaticMethodID(bridgeCls, "startLiveTapCapture", "()V");
+        stopLiveTapMid    = env->GetStaticMethodID(bridgeCls, "stopLiveTapCapture", "()V");
+        copyLiveEvNsMid   = env->GetStaticMethodID(bridgeCls, "copyLiveEventNs", "()[J");
+        copyLiveRecvNsMid = env->GetStaticMethodID(bridgeCls, "copyLiveRecvNs", "()[J");
+        copyLiveActMid    = env->GetStaticMethodID(bridgeCls, "copyLiveActions", "()[I");
 
         bool ok = dropMoveFid && droppedCountFid && probeNanosFid &&
                   applySeqFid && bridgeAttachedFid && unbufCountFid &&
                   chainedClassFid && inspectRestrFid && lastErrorFid &&
                   attachConfigMid && startProbeMid && stopProbeMid &&
                   sampleCountMid && packetsMid && copyEvNsMid &&
-                  copyRecvNsMid && copyActMid && injectTouchMid && shareTextMid;
+                  copyRecvNsMid && copyActMid && injectTouchMid && injectMultiTouchMid && shareTextMid &&
+                  startLiveTapMid && stopLiveTapMid && copyLiveEvNsMid && copyLiveRecvNsMid && copyLiveActMid;
 
         if (env->ExceptionCheck() || !ok) {
             std::string err = consumeJniException(env);
@@ -650,6 +663,69 @@ bool TouchBridge::injectSyntheticTouch(int action, float normX, float normY, int
     return ok != JNI_FALSE;
 }
 
+bool TouchBridge::injectSyntheticMultiTouch(
+    int action,
+    int pointerCount,
+    const int* pointerIds,
+    const float* normXs,
+    const float* normYs,
+    int64_t downTimeMs,
+    int64_t eventTimeMs
+) {
+    if (!isReady() || !g_bridge.injectMultiTouchMid || pointerCount <= 0 || !pointerIds || !normXs || !normYs) {
+        return false;
+    }
+    JniScope jni;
+    if (!jni) return false;
+    JNIEnv* env = jni.env;
+
+    jobject localView = g_bridge.acquireSurfaceViewLocal(env);
+    if (!localView) return false;
+
+    jintArray   jIds = env->NewIntArray(pointerCount);
+    jfloatArray jXs  = env->NewFloatArray(pointerCount);
+    jfloatArray jYs  = env->NewFloatArray(pointerCount);
+    jboolean    ok   = JNI_FALSE;
+
+    if (jIds && jXs && jYs) {
+        std::vector<jint>   idsBuf(static_cast<size_t>(pointerCount));
+        std::vector<jfloat> xsBuf(static_cast<size_t>(pointerCount));
+        std::vector<jfloat> ysBuf(static_cast<size_t>(pointerCount));
+        for (int i = 0; i < pointerCount; ++i) {
+            idsBuf[static_cast<size_t>(i)] = static_cast<jint>(pointerIds[i]);
+            xsBuf[static_cast<size_t>(i)]  = static_cast<jfloat>(normXs[i]);
+            ysBuf[static_cast<size_t>(i)]  = static_cast<jfloat>(normYs[i]);
+        }
+        env->SetIntArrayRegion(jIds, 0, pointerCount, idsBuf.data());
+        env->SetFloatArrayRegion(jXs, 0, pointerCount, xsBuf.data());
+        env->SetFloatArrayRegion(jYs, 0, pointerCount, ysBuf.data());
+
+        ok = env->CallStaticBooleanMethod(
+            g_bridge.clsRef,
+            g_bridge.injectMultiTouchMid,
+            localView,
+            static_cast<jint>(action),
+            static_cast<jint>(pointerCount),
+            jIds,
+            jXs,
+            jYs,
+            static_cast<jlong>(downTimeMs),
+            static_cast<jlong>(eventTimeMs)
+        );
+    }
+
+    if (jIds) env->DeleteLocalRef(jIds);
+    if (jXs)  env->DeleteLocalRef(jXs);
+    if (jYs)  env->DeleteLocalRef(jYs);
+    env->DeleteLocalRef(localView);
+
+    if (env->ExceptionCheck()) {
+        consumeJniException(env);
+        return false;
+    }
+    return ok != JNI_FALSE;
+}
+
 bool TouchBridge::shareText(const std::string& title, const std::string& text) {
     if (!g_bridge.ready.load(std::memory_order_acquire) || !g_bridge.shareTextMid) return false;
     JniScope jni;
@@ -680,6 +756,76 @@ bool TouchBridge::shareText(const std::string& title, const std::string& text) {
         return false;
     }
     return ok != JNI_FALSE;
+}
+
+
+bool TouchBridge::startLiveTapCapture() {
+    if (!isReady() || !g_bridge.startLiveTapMid) return false;
+    JniScope jni;
+    if (!jni) return false;
+    jni.env->CallStaticVoidMethod(g_bridge.clsRef, g_bridge.startLiveTapMid);
+    if (jni.env->ExceptionCheck()) {
+        consumeJniException(jni.env);
+        return false;
+    }
+    return true;
+}
+
+void TouchBridge::stopLiveTapCapture() {
+    if (!g_bridge.ready.load(std::memory_order_acquire) || !g_bridge.stopLiveTapMid) return;
+    JniScope jni;
+    if (!jni) return;
+    jni.env->CallStaticVoidMethod(g_bridge.clsRef, g_bridge.stopLiveTapMid);
+    if (jni.env->ExceptionCheck()) jni.env->ExceptionClear();
+}
+
+bool TouchBridge::fetchLiveTapSamples(std::vector<RawTouchSample>& outSamples) {
+    outSamples.clear();
+    if (!g_bridge.ready.load(std::memory_order_acquire) || !g_bridge.copyLiveEvNsMid) return false;
+    JniScope jni;
+    if (!jni) return false;
+
+    JNIEnv* env = jni.env;
+    auto jEv   = static_cast<jlongArray>(env->CallStaticObjectMethod(g_bridge.clsRef, g_bridge.copyLiveEvNsMid));
+    auto jRecv = static_cast<jlongArray>(env->CallStaticObjectMethod(g_bridge.clsRef, g_bridge.copyLiveRecvNsMid));
+    auto jAct  = static_cast<jintArray>(env->CallStaticObjectMethod(g_bridge.clsRef, g_bridge.copyLiveActMid));
+
+    if (env->ExceptionCheck() || !jEv || !jRecv || !jAct) {
+        consumeJniException(env);
+        if (jEv)   env->DeleteLocalRef(jEv);
+        if (jRecv) env->DeleteLocalRef(jRecv);
+        if (jAct)  env->DeleteLocalRef(jAct);
+        return false;
+    }
+
+    jsize n = std::min({env->GetArrayLength(jEv), env->GetArrayLength(jRecv), env->GetArrayLength(jAct)});
+    bool ok = true;
+    if (n > 0) {
+        std::vector<jlong> evBuf(static_cast<size_t>(n));
+        std::vector<jlong> rvBuf(static_cast<size_t>(n));
+        std::vector<jint>  acBuf(static_cast<size_t>(n));
+        env->GetLongArrayRegion(jEv, 0, n, evBuf.data());
+        env->GetLongArrayRegion(jRecv, 0, n, rvBuf.data());
+        env->GetIntArrayRegion(jAct, 0, n, acBuf.data());
+        if (!env->ExceptionCheck()) {
+            outSamples.resize(static_cast<size_t>(n));
+            for (jsize i = 0; i < n; ++i) {
+                outSamples[static_cast<size_t>(i)] = RawTouchSample{
+                    static_cast<int64_t>(evBuf[static_cast<size_t>(i)]),
+                    static_cast<int64_t>(rvBuf[static_cast<size_t>(i)]),
+                    static_cast<int32_t>(acBuf[static_cast<size_t>(i)])
+                };
+            }
+        } else {
+            env->ExceptionClear();
+            ok = false;
+        }
+    }
+
+    env->DeleteLocalRef(jEv);
+    env->DeleteLocalRef(jRecv);
+    env->DeleteLocalRef(jAct);
+    return ok;
 }
 
 } // namespace bmi::platform

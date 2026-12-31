@@ -26,7 +26,19 @@ CCMenuItemSpriteExtra* makeCleanGdBtn(
     cocos2d::CCObject* target,
     cocos2d::SEL_MenuHandler selector,
     float fontScale = 0.42f,
-    bool useHeaderFont = false
+    bool useHeaderFont = false,
+    cocos2d::ccColor3B bgTint = {255, 255, 255}
+);
+
+// GD Settings-style chunky rounded tab button (white GJ_square07 border + cyan/slate fill)
+CCMenuItemSpriteExtra* makeGdSettingsTabBtn(
+    const std::string& text,
+    float width,
+    float height,
+    bool active,
+    cocos2d::CCObject* target,
+    cocos2d::SEL_MenuHandler selector,
+    float fontScale = 0.39f
 );
 
 // Standard native Geometry Dash circular blue 'i' button (GJ_infoIcon_001.png)

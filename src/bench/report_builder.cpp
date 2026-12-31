@@ -1,5 +1,6 @@
 #include "report_builder.hpp"
 #include "sensor_probe.hpp"
+#include "live_runner.hpp"
 #include "wave_runner.hpp"
 #include "../core/config.hpp"
 #include "../core/status.hpp"
@@ -436,6 +437,13 @@ std::string buildFullReportText() {
         out << "[Synthetic Wave Engine Test ("
             << (w.deliveryMode == WaveDeliveryMode::UIThread ? "UI Thread Pipeline" : "Virtual Kernel")
             << ")]\n";
+        out << "  Player Mode     : " << wavePlayerModeName(w.playerMode) << "\n";
+        if (w.playerMode == WavePlayerMode::TwoPlayer && w.p1.hasClickTiming && w.p2.hasClickTiming) {
+            out << "  P1 / P2 Error   : P1 p95=" << std::setprecision(2) << w.p1.clickErrP95Ms
+                << "ms max=" << w.p1.clickErrMaxMs << "ms wob=" << std::setprecision(3) << w.p1.waveWobbleBlocks
+                << "bl | P2 p95=" << std::setprecision(2) << w.p2.clickErrP95Ms
+                << "ms max=" << w.p2.clickErrMaxMs << "ms wob=" << std::setprecision(3) << w.p2.waveWobbleBlocks << "bl\n";
+        }
         out << "  Input Status    : " << verdictStr(w.inputVerdict)
             << " (" << w.inputReason << ")\n";
         out << "  Frames Status   : " << verdictStr(w.framesVerdict)
@@ -446,10 +454,6 @@ std::string buildFullReportText() {
             << "ms, cycles=" << w.plannedCycles << "]\n";
         out << "  Injection Mode  : " << waveDeliveryModeName(w.deliveryMode)
             << " | Timestamp Res=" << (w.usesNanos ? "ns (API 34+)" : "1ms");
-        if (w.deliveryMode == WaveDeliveryMode::SensorProfile) {
-            out << " | SimDelay=" << std::setprecision(2) << w.simDelayP50Ms
-                << ".." << w.simDelayP95Ms << " ms";
-        }
         out << "\n";
         if (w.hasClickTiming) {
             out << "  Click Timing Error (Click Error): p50=" << std::setprecision(2) << w.clickErrP50Ms
@@ -501,7 +505,52 @@ std::string buildFullReportText() {
         }
     }
 
-    appendInstalledModsSection(out, wave.hasResult());
+    auto& live = LiveRunner::get();
+    if (live.hasResult()) {
+        auto const& r = live.lastResult();
+        out << "\n[Live Gameplay Test (Until Pause)]\n";
+        out << "  Frames Status   : " << verdictStr(r.framesVerdict) << " (" << r.framesReason << ")\n";
+        out << "  Input Status    : " << verdictStr(r.inputVerdict) << " (" << r.inputReason << ")\n";
+        out << "  Active Duration : " << std::setprecision(1) << r.activeDurationSec
+            << " s (attempts=" << r.attemptsCount << ")\n";
+        out << "  Framerate (FPS) : avg " << std::setprecision(2) << r.avgFps
+            << " | min(0.25s) " << std::setprecision(1) << r.minFps
+            << " | 1% low " << r.low1Fps;
+        if (r.targetFpsRef > 0) {
+            out << " (target " << r.targetFpsRef << ", " << std::setprecision(1) << r.fpsRatioPct << "%)";
+        }
+        out << "\n";
+        out << "  Frame Time (dt) : p95=" << std::setprecision(2) << r.dtP95Ms
+            << " ms | max=" << r.dtMaxMs << " ms (frames=" << r.frameCount << ")\n";
+        out << "  Sync & Work     : Work p50=" << r.workP50Ms << " / p95=" << r.workP95Ms
+            << " / p99=" << r.workP99Ms << " ms (n=" << r.workSampleCount << ")"
+            << " | LatchMiss=" << r.latchMissDelta << " (" << r.latchMissPct << "%)"
+            << " | Overruns=" << r.overrunDelta << " (" << r.overrunPct << "%)"
+            << " | Drains=" << r.drainDelta << "\n";
+        if (r.hasMarginRec) {
+            out << "  Suggested Margin: " << std::setprecision(2) << r.recommendedMarginMs << " ms\n";
+        }
+        out << "  Live Input      : buttons=" << r.buttonEvents
+            << " | TimestampKind=" << liveTimestampKindName(r.timestampKind)
+            << " | Kernel->UI p50=" << r.kernelToUiP50Ms << " / p95=" << r.kernelToUiP95Ms
+            << " / max=" << r.kernelToUiMaxMs << " ms (n=" << r.hwTouchEvents << ")\n";
+        out << "  Input Pipeline  : Kernel->GL p50=" << r.kernelToGlP50Ms << " / p95=" << r.kernelToGlP95Ms
+            << " ms | Kernel->Exec p50=" << r.evToExecP50Ms << " / p95=" << r.evToExecP95Ms
+            << " ms | Est Total (+a2p)=" << r.estTotalP50Ms << " ms\n";
+        if (r.cbfWasActive) {
+            out << "  SimClock Health : exec=" << r.executedEvents
+                << " | clamped=" << r.clampedEvents << " (" << r.clampedPct << "%)"
+                << " | resyncs=" << r.resyncCount
+                << " | max|phaseErr|=" << std::setprecision(3) << r.phaseErrMaxMs << " ms\n";
+        }
+        if (r.hasLiveWaveError) {
+            out << "  Live Wave Click : p50=" << std::setprecision(2) << r.liveClickErrP50Ms
+                << " ms | p95=" << r.liveClickErrP95Ms
+                << " ms | max=" << r.liveClickErrMaxMs << " ms (n=" << r.liveWaveClicks << " clicks)\n";
+        }
+    }
+
+    appendInstalledModsSection(out, wave.hasResult() || live.hasResult());
     return out.str();
 }
 

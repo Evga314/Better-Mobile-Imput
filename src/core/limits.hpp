@@ -19,7 +19,7 @@ inline constexpr std::array<int64_t, 14> kTargetFpsPresets = {
 // Hardware VSync Anchor safety margin (ms)
 inline constexpr double kVsyncMarginMinMs     = 0.10;
 inline constexpr double kVsyncMarginMaxMs     = 12.00;
-inline constexpr double kVsyncMarginDefaultMs = 1.25;
+inline constexpr double kVsyncMarginDefaultMs = 2.00;
 
 // Custom TPS: 0 = Auto-detect, or manual value in [30.00 .. 10000.00]
 inline constexpr double kCustomTpsAuto       = 0.0;
@@ -67,6 +67,16 @@ inline constexpr int    kWaveCosCycles        = 200;  //  5.00s (400 edges)
 inline constexpr double kWaveFastHoldMs       = 7.3;
 inline constexpr double kWaveFastRelMs        = 7.3;
 inline constexpr int    kWaveFastCycles       = 342;  // ~4.99s (684 edges)
+// Exact whole-ms presets for UI Thread Pipeline (1 ms MotionEvent API) & API < 34
+inline constexpr double kWaveUiStdHoldMs      = 37.0;
+inline constexpr double kWaveUiStdRelMs       = 37.0;
+inline constexpr int    kWaveUiStdCycles      = 67;   // ~4.96s (134 edges)
+inline constexpr double kWaveUiCosHoldMs      = 25.0; // Exact 6/240s ticks in whole ms for 240 TPS CoS
+inline constexpr double kWaveUiCosRelMs       = 25.0;
+inline constexpr int    kWaveUiCosCycles      = 100;  //  5.00s (200 edges)
+inline constexpr double kWaveUiFastHoldMs     = 7.0;
+inline constexpr double kWaveUiFastRelMs      = 7.0;
+inline constexpr int    kWaveUiFastCycles     = 357;  // ~5.00s (714 edges)
 inline constexpr double kWaveDurMinMs         = 1.0;
 inline constexpr double kWaveDurMaxMs         = 500.0;
 inline constexpr int    kWaveCyclesMin        = 5;

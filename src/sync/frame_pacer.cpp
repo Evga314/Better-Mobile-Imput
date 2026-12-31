@@ -1,4 +1,5 @@
 #include "frame_pacer.hpp"
+#include "../bench/live_runner.hpp"
 #include "display_monitor.hpp"
 #include "../core/clock.hpp"
 #include "../core/config.hpp"
@@ -94,6 +95,7 @@ void FramePacer::afterDrawScene(int64_t drawNs, EGLDisplay dpy, EGLSurface surf)
 
     bmi::platform::setLastSyncEndNs(tSyncEnd);
     publishSnapshot();
+    bmi::bench::LiveRunner::get().onDrawSceneTick(tSyncEnd);
 }
 
 void FramePacer::onPostSwap(int64_t preSwapNs, int64_t swapNs) {

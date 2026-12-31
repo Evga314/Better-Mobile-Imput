@@ -4,6 +4,7 @@
 // at minimum depth (~1 frame instead of 2-3) without requiring root.
 
 #include "vsync_anchor.hpp"
+#include "../bench/live_runner.hpp"
 #include "../core/clock.hpp"
 #include "../core/config.hpp"
 #include "../core/limits.hpp"
@@ -327,6 +328,9 @@ void VsyncAnchor::updateBeforeSwap(
     if (evalWakeNs > 0 && acqNs > evalWakeNs) {
         workMs = static_cast<double>(acqNs - evalWakeNs) / 1e6;
         if (workMs >= 0.2 && workMs <= periodMs * 2.0) {
+            if (bmi::bench::LiveRunner::isRecordingWorkFast()) {
+                bmi::bench::LiveRunner::get().onAnchorWorkSample(workMs);
+            }
             double clampedW = std::min(workMs, periodMs);
             double alphaW   = (clampedW > m_emaWorkMs)
                 ? 0.25

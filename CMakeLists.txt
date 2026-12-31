@@ -19,6 +19,7 @@ add_library(${PROJECT_NAME} SHARED
     src/bench/trace_collector.cpp
     src/bench/sensor_probe.cpp
     src/bench/wave_runner.cpp
+    src/bench/live_runner.cpp
     src/bench/report_builder.cpp
     src/physics/sim_clock.cpp
     src/physics/custom_tps.cpp

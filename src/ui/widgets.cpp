@@ -47,7 +47,8 @@ CCMenuItemSpriteExtra* makeCleanGdBtn(
     CCObject* target,
     SEL_MenuHandler selector,
     float fontScale,
-    bool useHeaderFont
+    bool useHeaderFont,
+    ccColor3B bgTint
 ) {
     // Render button sprite inside a clean container at real size so CCMenuItemSpriteExtra hit-box is exact
     auto* container = CCNode::create();
@@ -55,7 +56,7 @@ CCMenuItemSpriteExtra* makeCleanGdBtn(
 
     auto* bg = CCScale9Sprite::create(bgSprite);
     CCSize orig = bg->getContentSize();
-    float s = (height < 28.f || width < 48.f) ? 0.45f : 0.60f;
+    float s = (height < 20.f || width < 44.f) ? 0.46f : 0.60f;
     if (orig.width > 1.f && (width / s) < orig.width) {
         s = std::min(s, width / orig.width);
     }
@@ -65,6 +66,9 @@ CCMenuItemSpriteExtra* makeCleanGdBtn(
     s = std::clamp(s, 0.15f, 1.0f);
     bg->setContentSize({width / s, height / s});
     bg->setScale(s);
+    if (bgTint.r != 255 || bgTint.g != 255 || bgTint.b != 255) {
+        bg->setColor(bgTint);
+    }
     bg->setPosition({width * 0.5f, height * 0.5f});
     container->addChild(bg, 0);
 
@@ -72,27 +76,83 @@ CCMenuItemSpriteExtra* makeCleanGdBtn(
     float fScale = fontScale;
     if (useHeaderFont) {
         font   = headerFont();
-        fScale = fontScale * headerFontMul();
-    } else if (getLang() == Lang::RU) {
-        // Use outlined Rubik-Black on RU buttons so they match native GD bigFont.fnt weight & size
-        font   = headerFont();
-        fScale = fontScale * 0.98f;
+        fScale = fontScale * headerFontMul() * 1.08f;
     } else {
-        font   = "bigFont.fnt";
-        fScale = fontScale * 0.85f;
+        font   = buttonFont();
+        fScale = fontScale * buttonFontMul() * ((getLang() == Lang::RU) ? 1.18f : 1.12f);
     }
 
     auto* lbl = CCLabelBMFont::create(text.c_str(), font.c_str());
     lbl->setScale(fScale);
     float maxTextW = std::max(8.f, width - 10.f);
-    float curW = lbl->getContentSize().width * lbl->getScaleX();
-    if (curW > maxTextW && curW > 0.1f) {
-        lbl->setScale(lbl->getScale() * (maxTextW / curW));
+    float maxTextH = std::max(8.f, height * 0.62f);
+    float curW = lbl->getContentSize().width  * lbl->getScaleX();
+    float curH = lbl->getContentSize().height * lbl->getScaleY();
+    float fit  = 1.f;
+    if (curW > maxTextW && curW > 0.1f) fit = std::min(fit, maxTextW / curW);
+    if (curH > maxTextH && curH > 0.1f) fit = std::min(fit, maxTextH / curH);
+    if (fit < 1.f) {
+        lbl->setScale(lbl->getScale() * fit);
     }
     lbl->setPosition({width * 0.5f, height * 0.5f + 0.5f});
     container->addChild(lbl, 1);
 
     return CCMenuItemSpriteExtra::create(container, target, selector);
+}
+
+CCMenuItemSpriteExtra* makeGdSettingsTabBtn(
+    const std::string& text,
+    float width,
+    float height,
+    bool active,
+    CCObject* target,
+    SEL_MenuHandler selector,
+    float fontScale
+) {
+    // Authentic GD MoreOptionsLayer tab button using native ButtonSprite::create
+    // at full 30 pt unscaled height (preserves thick white border & chunky rounded corners).
+    const char* bgSprite = active ? "GJ_button_02.png" : "GJ_button_05.png";
+    std::string font     = buttonFont();
+
+    constexpr float kNativeH = 30.f;
+    const float outerScale   = std::clamp(height / kNativeH, 0.55f, 1.0f);
+    const float unscaledW    = width / outerScale;
+    // ButtonSprite adds ~18 pt horizontal padding around the requested caption width
+    const int   capW         = std::max(24, static_cast<int>(std::round(unscaledW - 18.f)));
+
+    auto* spr = ButtonSprite::create(
+        text.c_str(), capW, 0, std::clamp(fontScale * 1.95f, 0.60f, 0.92f),
+        true, font.c_str(), bgSprite, kNativeH
+    );
+    if (!spr) {
+        return makeCleanGdBtn(text, width, height, bgSprite, target, selector, fontScale, false);
+    }
+
+    // Enforce exact uniform tab width & clean label fit inside ButtonSprite
+    if (spr->m_BGSprite) {
+        spr->m_BGSprite->setContentSize({unscaledW, kNativeH});
+        if (!active) {
+            spr->m_BGSprite->setColor({218, 226, 240});
+        }
+    }
+    spr->setContentSize({unscaledW, kNativeH});
+    if (spr->m_BGSprite) {
+        spr->m_BGSprite->setPosition({unscaledW * 0.5f, kNativeH * 0.5f});
+    }
+    if (spr->m_label) {
+        float maxW = std::max(10.f, unscaledW - 16.f);
+        float maxH = kNativeH * 0.62f;
+        float curW = spr->m_label->getContentSize().width  * spr->m_label->getScaleX();
+        float curH = spr->m_label->getContentSize().height * spr->m_label->getScaleY();
+        float fit  = 1.f;
+        if (curW > maxW && curW > 0.1f) fit = std::min(fit, maxW / curW);
+        if (curH > maxH && curH > 0.1f) fit = std::min(fit, maxH / curH);
+        if (fit < 1.f) spr->m_label->setScale(spr->m_label->getScale() * fit);
+        spr->m_label->setPosition({unscaledW * 0.5f, kNativeH * 0.5f + 1.f});
+    }
+    spr->setScale(outerScale);
+
+    return CCMenuItemSpriteExtra::create(spr, target, selector);
 }
 
 ccColor3B statusDotColor(const bmi::core::SubsystemStatus& st) {

@@ -16,14 +16,12 @@ enum class StrKey : uint16_t {
     TabFrames,
     TabCbf,
     TabTests,
-
     SecTouchInput,
     SecDisplaySync,
     SecCbfPhysics,
     SecSensorProbe,
     SecWaveTest,
     SecReportDiag,
-
     LblUnbuffered,
     LblFilterMove,
     LblDisableVsync,
@@ -41,7 +39,6 @@ enum class StrKey : uint16_t {
     LblCustomTps,
     LblSpawnSync,
     LblDebugLog,
-
     RangeTargetFps,
     RangeVsyncMargin,
     RangeInputWindow,
@@ -49,7 +46,6 @@ enum class StrKey : uint16_t {
     HintFilterMoveNote,
     HintCbfVanillaNote,
     HintCustomTpsNote,
-
     BtnOpenProbe,
     BtnRetryProbe,
     BtnCancelProbe,
@@ -61,7 +57,6 @@ enum class StrKey : uint16_t {
     BtnShareReport,
     BtnSystemStatus,
     BtnOk,
-
     PresetStandard,
     PresetCoS240,
     PresetFast,
@@ -86,14 +81,12 @@ enum class StrKey : uint16_t {
     ProbePadWait,
     ProbePadLifted,
     ProbeModalRunFmt,
-
     ProbeDesc,
     ProbeRunningFmt,
     WaveDesc,
     WaveArmedNote,
     WaveWarmupNote,
     WaveRunningFmt,
-
     HelpTitlePrefix,
     StatusPopupTitle,
     LblCapability,
@@ -101,15 +94,12 @@ enum class StrKey : uint16_t {
     LblDeviceInfo,
     LblInputLiveTitle,
     LblNotRunYet,
-
     NotifReportCopied,
     NotifReportSaved,
     NotifReportFailed,
     NotifWindowApplied,
     NotifBridgeNotReady,
     NotifWaveArmed,
-
-    // Help bodies
     HelpUnbuffered,
     HelpFilterMove,
     HelpDisableVsync,
@@ -127,15 +117,12 @@ enum class StrKey : uint16_t {
     HelpCustomTps,
     HelpSpawnSync,
     HelpDebugLog,
-
-    // Section-level help articles
     HelpSecInput,
     HelpSecFrames,
     HelpSecCbf,
     HelpSecProbe,
     HelpSecWave,
     HelpSecDiag,
-
     LblCustomTpsVal,
     RangeCustomTpsVal,
     HelpCustomTpsVal,
@@ -158,6 +145,42 @@ enum class StrKey : uint16_t {
     NotifOptTpsDesc,
     NotifOptFallbackTitle,
     NotifOptFallbackDesc,
+    SubTabWave,
+    SubTabLive,
+    SubTabSensor,
+    SubTabHelp,
+    PresetStandardMs,
+    PresetCoS240Ms,
+    PresetFastMs,
+    LiveComingTitle,
+    LiveComingDesc,
+    TestsHelpListTitle,
+    TestsHelpListDesc,
+    TestsHelpWaveTitle,
+    TestsHelpWaveDesc,
+    TestsHelpLiveTitle,
+    TestsHelpLiveDesc,
+    TestsHelpSensorTitle,
+    TestsHelpSensorDesc,
+    LiveDur10s,
+    LiveDur20s,
+    LiveDur30s,
+    LiveDurUntilPause,
+    BtnStartLive,
+    BtnCancelLive,
+    BtnApplyMargin,
+    NotifLiveArmed,
+    NotifLiveFinished,
+    NotifMarginApplied,
+    LiveArmedNote,
+    LiveRunningFmt,
+    LiveRunningPauseFmt,
+    LivePausedDeathNote,
+    LiveMarginTip,
+    HelpSecLive,
+    WaveMode1P,
+    WaveMode2P,
+    LiveSubDesc,
     Count
 };
 
@@ -166,10 +189,11 @@ void        setLang(Lang lang);
 void        toggleLang();
 const char* langCode(Lang lang);
 
-// Font helpers (returns Geode sprite-prefixed SIL OFL fonts for RU, native GD fonts for EN)
 std::string headerFont();
+std::string buttonFont();
 std::string bodyFont();
 float       headerFontMul();
+float       buttonFontMul();
 float       bodyFontMul();
 
 const char* tr(StrKey key);

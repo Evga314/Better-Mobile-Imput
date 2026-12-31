@@ -2,6 +2,11 @@
 
 Low-latency Android touch pipeline, hardware-anchored frame pacing, built-in precision tests, and an Android-tuned Click Between Frames engine - **no root required**.
 
+> **First-Time Setup (Recommended)**
+> Open the **BMI** button (in the **Pause menu**, **Level page**, or **My Level page**) and go to the **Tests** tab:
+> 1. Run the **Sensor** test (5s) to measure your touchscreen polling rate and apply the recommended **Input Window** for your device.
+> 2. Run the **Wave** test on the built-in test level (`154686609`) to verify click precision and frame pacing, and adjust **VSync Safety Margin** if needed so motion looks smooth without micro-stutters.
+
 > **Platform & Compatibility**
 > - **Public Beta (`v0.3.0-beta.3`):** actively tested and refined. If you hit a bug on your device, export a diagnostic report from the **Tests** tab and open an issue on [GitHub](https://github.com/Evga314/Better-Mobile-Input/issues).
 > - **Android only** (no iOS, Windows, or macOS support).
@@ -18,25 +23,23 @@ Low-latency Android touch pipeline, hardware-anchored frame pacing, built-in pre
 
 ### 2. Display & Frame Pacing
 - **Async Swap (`eglSwapInterval(0)`)** + **Post-Swap FPS Limiter**: paces frames *after* `eglSwapBuffers` so incoming touches are never stalled behind frame sleep.
-- **Hardware VSync Anchor** (Android 8+): locks frame wakeups to live SurfaceFlinger latch timestamps (`EGL_ANDROID_get_frame_timestamps`) with automatic refresh-rate tracking (60-185+ Hz).
-- **Optional ADPF Hint** (Android 13+): reports GLThread frame work duration to Android PowerHAL (`APerformanceHintManager`).
+- **Hardware VSync Anchor** (Android 8+): locks frame wakeups to live SurfaceFlinger latch timestamps (`EGL_ANDROID_get_frame_timestamps`) with automatic refresh-rate tracking (60-185+ Hz, default safety margin `2.00 ms`).
+- **ADPF Performance Hint** (Android 13+, ON by default): reports GLThread frame work duration to Android PowerHAL (`APerformanceHintManager`) with automatic fallback on unsupported drivers.
 
 ### 3. Embedded Click Between Frames (Android-Patched)
 Built on **Click Between Frames** by **syzzi** (`v1.5.2`), keeping its standard features and adding our Android-specific fixes and extensions:
 - **Android Precision Fix (`AndroidSimClock`)**: anchors sub-tick clicks to `CLOCK_MONOTONIC` and `m_extraDelta`, using nanosecond kernel touch timestamps on Android 14+ to eliminate sub-tick drift and jitter.
-- **Calibrated Input Window**: protects late OS touch packets from being clamped to tick boundaries (`0% clamped`).
-- **Mid-Step Spawn Sync**: fixes CBF physics and trigger ordering bugs caused by delayed Spawn triggers queued mid-step.
+- **Calibrated Input Window**: protects late OS touch packets from being clamped to tick boundaries (`0.0 ms` default on Android 14+, auto-initialized to `1.0 ms` on Android < 14).
+- **Mid-Step Spawn Sync** (ON by default): fixes CBF physics and trigger ordering bugs caused by delayed Spawn triggers queued mid-step.
 - **Custom TPS Support** (experimental): detects non-240 TPS set by external mods *(note: altering TPS is banned on leaderboards; keep OFF for vanilla 240 TPS)*.
 
 ---
 
 ## Built-in Tests & Diagnostics
-
 Open the **BMI** button from the **Pause menu**, **Level page**, or **My Level page** (full **EN / RU** UI with info buttons):
-
+- **Wave Test**: injects synthetic clicks into a test level (Wave Level ID: `154686609` | Full Test List ID: `2822551`) via either **UI Thread (1 ms)** or **Virtual Kernel (0 ms)**, with 5-second presets (`37.3/37.3` or `37/37`, `12.5/12.5` or `25/25` for 240 TPS Click on Steps, `7.3/7.3` or `7/7`) and custom ns/ms input.
 - **Touch Sensor Probe (5s)**: dedicated touch pad that measures real touchscreen polling rate (Hz), batching ratio, and Kernel -> UI delivery delay, then recommends a safe Input Window.
-- **Virtual Kernel Wave Test**: injects nanosecond-accurate virtual clicks into a test level (Main Level ID: `154686609` | Test List ID: `2822551`) in both **Ideal (0 ms)** and **Sensor Profile** modes, with 5-second presets (`37.3/37.3`, `12.5/12.5` for 240 TPS Click on Steps, `7.3/7.3`) and custom ns/ms input.
-- **Diagnostics Export**: copy report to clipboard, save `.txt` via the Android file picker, or send via Android Share Sheet.
+- **Diagnostics Export**: copy the full diagnostic report to clipboard or save `.txt` via the Android file picker.
 
 ---
 
